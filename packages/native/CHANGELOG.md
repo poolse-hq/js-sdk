@@ -2,7 +2,7 @@
 
 Formerly `@poolse/react-native-calls` (0.x).
 
-## [Unreleased]
+## [3.11.0] - 2026-12-01
 
 ### Fixed
 

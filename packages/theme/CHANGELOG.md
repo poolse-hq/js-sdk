@@ -4,6 +4,10 @@ All notable changes to `@poolse/theme` are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [semver](https://semver.org).
 
+## [3.11.0] - 2026-12-01
+
+No changes; released with the other packages.
+
 ## [3.10.3] - 2026-11-26
 
 No changes; released with the other packages.

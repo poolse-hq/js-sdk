@@ -32,9 +32,19 @@ describe('relativeTime', () => {
     expect(relativeTime(ago(5 * MIN), NOW)).toBe('5m ago');
     expect(relativeTime(ago(3 * HOUR), NOW)).toBe('3h ago');
     expect(relativeTime(new Date(2026, 10, 20, 9, 0).toISOString(), NOW)).toBe('yesterday');
-    expect(relativeTime(new Date(2026, 10, 17, 9, 0).toISOString(), NOW)).toBe('Tue');
-    expect(relativeTime(new Date(2026, 2, 4, 9, 0).toISOString(), NOW)).toBe('Mar 4');
-    expect(relativeTime(new Date(2025, 2, 4, 9, 0).toISOString(), NOW)).toBe('Mar 4, 2025');
+    // Older dates follow the device's locale ("Mar 4" in en-US, "4 Mar" in en-GB).
+    const tue = new Date(2026, 10, 17, 9, 0);
+    const mar4 = new Date(2026, 2, 4, 9, 0);
+    const lastYear = new Date(2025, 2, 4, 9, 0);
+    expect(relativeTime(tue.toISOString(), NOW)).toBe(
+      tue.toLocaleDateString(undefined, { weekday: 'short' }),
+    );
+    expect(relativeTime(mar4.toISOString(), NOW)).toBe(
+      mar4.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+    );
+    expect(relativeTime(lastYear.toISOString(), NOW)).toBe(
+      lastYear.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
+    );
   });
   it('short style', () => {
     expect(relativeTime(ago(10_000), NOW, 'short')).toBe('now');
