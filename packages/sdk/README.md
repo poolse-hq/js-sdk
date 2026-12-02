@@ -534,6 +534,40 @@ A send refused by data-loss prevention throws `ApiError` `dlp_warning`
 (send again with `dlp_acknowledged: true`) or `dlp_blocked`
 (`details.rules: [{id, name}]`).
 
+## December 2026 additions
+
+```ts
+// DMs exist only once something was said: look up, draft, create on send.
+const dm = await chat.conversations.findDirect('ana'); // null → show a draft
+const { conversation, message } = await chat.conversations.createDirect('ana', { body: 'Hi!' });
+
+// Thread read state lives on the server (every device agrees).
+await chat.messages.one(rootId).markThreadRead(); // up to the newest reply
+const { data } = await chat.me.threads({ unread: true }); // followed threads, unread counts
+// message.thread_unread_count on roots; `thread:read` on the user channel;
+// chat.unread totals carry `threads`.
+
+// Voice/video transcripts never stay "Transcribing…" for ever.
+transcriptStateOf(attachment); // 'ready' | 'pending' | 'failed' | 'unavailable' | 'none'
+transcriptStateLabel('failed'); // 'No transcript'
+
+// Feature states from the Workspace (`GET /workspace/v1/features`).
+isFeatureEnabled(catalogue, 'voice_transcripts'); // false unless the server says it works
+featuresFromAppEvent(evt); // the new map from workspace:updated {kind: "features"}
+
+// Calls: the server ends a call left with one person (reason `alone`).
+callEndReasonText('alone'); // 'Ended: everyone else left'
+
+// Forum posts: status, titles, live `forum:post` events.
+forumStatusLabel('in_progress'); // 'In progress'
+isForumPostResolved('done'); // true → strike the title through
+posts = applyForumPostEvent(posts, forumPostFromAppEvent(evt)!, channelId);
+```
+
+A `userResolver` miss (null or a throw) is looked up again after 10 s,
+30 s and 2 min (`MISS_RETRY_MS`), so someone who just joined gets their
+name without a restart.
+
 ## License
 
 Licensed under the [poolse SDK License](./LICENSE) from 3.0.0; versions

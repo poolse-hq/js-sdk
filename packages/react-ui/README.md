@@ -346,13 +346,19 @@ Or override the `--poolse-*` CSS variables (`--poolse-brand`,
 | `PollCard`                                                                   | a poll (feed it `usePoll(message)`)                                                          |
 | `BlockRenderer`                                                              | interactive blocks: sections, buttons, menus, forms                                          |
 | `PinsList`, `ForwardDialog`, `ForwardedLabel`                                | pins and forward; `MessageActions` `onTogglePin`, `onForward`, `onTranslate`                 |
-| `FilesList`, `ForumPostList`                                                 | a conversation's files (`useFiles`), a forum's posts                                         |
+| `FilesList`, `ForumPostList`                                                 | a conversation's files (`useFiles`), a forum's posts with status chips                       |
+| `ForumPostView`, `ForumPostTitle`, `ForumPostStatusChip`                     | one forum post: title + status, description, comments (thread replies)                       |
 | `CatchUpCard`, `TranslatedText`, `NoteCard`                                  | "what did I miss", a translated message, a shared note link                                  |
 | `VoiceRecorder`, `VoiceMessagePlayer`, `VideoMessagePlayer`                  | voice and video messages, 1×/1.5×/2×, transcripts                                            |
 | `CustomEmojiProvider` (from `@poolse/react`), `EmojiGlyph`                   | the workspace's own emoji in the picker and reactions                                        |
 
 `ThreadView` shows a Follow button and an "Also send to channel" box
-(`follow`, `alsoSendToChannel`).
+(`follow`, `alsoSendToChannel`), and marks the thread read on the server
+while open (`markThreadRead`, default true).
+
+The composer attaches pasted images and files (`clipboardFiles` for your
+own inputs) and turns from a pill into a rounded rectangle once the text
+wraps (`data-multiline`, `--poolse-composer-radius-multiline`).
 
 ## License
 
