@@ -199,6 +199,11 @@ internal class CallHttpClient(
         // Only a breakout join's bundle names a room; never inherited from [current].
         breakoutRoomId = root.optJSONObject("breakout")?.optStringOrNull("room_id"),
         breakoutName = root.optJSONObject("breakout")?.optStringOrNull("name"),
+        aloneTimeoutS = if (root.has("alone_timeout_s") && !root.isNull("alone_timeout_s")) {
+          root.optInt("alone_timeout_s", -1).takeIf { it >= 0 }
+        } else {
+          current?.aloneTimeoutS
+        },
       )
     }
 

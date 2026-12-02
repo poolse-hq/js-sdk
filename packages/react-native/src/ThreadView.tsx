@@ -1,6 +1,14 @@
 import type { Message, MessageCreateRequest, Uuid } from '@poolse/sdk';
 import { useMe, usePoolse, useThread, useThreadFollow } from '@poolse/react';
-import { useCallback, useMemo, useState, type ReactElement, type ReactNode, type Ref } from 'react';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { EmptyState } from './EmptyState.js';
 import {
   Animated,
@@ -255,7 +263,14 @@ function ThreadSheet({
     screenHeight - insets.top - 8,
   );
   const gutter = screenHeight - sheetHeight;
-  const { translateY, panHandlers } = useDismissableSheet({ onClose, sheetHeight });
+  // Pull down on the replies once they're scrolled to the top closes the
+  // sheet too, not only the header (B011). An empty or short list is at its top.
+  const listAtTop = useRef(true);
+  const { translateY, panHandlers, listPanHandlers } = useDismissableSheet({
+    onClose,
+    sheetHeight,
+    isListAtTop: () => replies.length === 0 || listAtTop.current,
+  });
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -442,8 +457,11 @@ function ThreadSheet({
             {rootContent ?? rootRow}
           </View>
 
-          <View style={styles.listWrap}>
+          <View style={styles.listWrap} {...listPanHandlers}>
             <MessageList
+              onAtOldestChange={(top) => {
+                listAtTop.current = top;
+              }}
               messages={replies}
               hasMore={hasMore}
               onLoadMore={loadMore}

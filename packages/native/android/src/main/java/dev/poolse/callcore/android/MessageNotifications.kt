@@ -53,6 +53,9 @@ object MessageNotifications {
   internal const val ACTION_READ = "dev.poolse.callcore.message.READ"
   internal const val EXTRA_CONVERSATION = "poolse_message_conversation"
   internal const val EXTRA_SERVER = "poolse_message_server"
+  /** On a chat notification's tap: the newest message, and its thread's root ("" → none). */
+  const val EXTRA_MESSAGE_ID = "poolse_message_id"
+  const val EXTRA_THREAD_ROOT_ID = "poolse_message_thread_root"
   private const val TAG = "PoolseMessages"
   private const val ACTIONS_PREFS = "dev.poolse.messages.actions"
   private const val MAX_PENDING_ACTIONS = 50
@@ -97,6 +100,9 @@ object MessageNotifications {
     state.hidden = data["private"] == "1"
     data["reply_grant"]?.ifBlank { null }?.let { state.grant = it }
     val messageId = data["message_id"]
+    // The tap opens the newest message: its thread when it is a reply (B013).
+    state.lastMessageId = messageId?.ifBlank { null }
+    state.threadRootId = data["thread_root_id"]?.ifBlank { null }
     if (messageId == null || state.lines.none { it.id == messageId }) {
       state.lines += Line(
         id = messageId,
@@ -289,7 +295,8 @@ object MessageNotifications {
       state.lines.lastOrNull()?.let { it.self && it.status == STATUS_SENDING } == true -> builder.setSubText("Sending…")
       workspace != null -> builder.setSubText(workspace)
     }
-    openIntent(context, state.server, state.id, id)?.let(builder::setContentIntent)
+    openIntent(context, state.server, state.id, id, state.lastMessageId, state.threadRootId)
+      ?.let(builder::setContentIntent)
 
     if (state.grant != null) {
       val remoteInput = RemoteInput.Builder(KEY_REPLY).setLabel("Message").build()
@@ -344,12 +351,21 @@ object MessageNotifications {
     runCatching { manager.notify(summaryId(server), summary) }
   }
 
-  private fun openIntent(context: Context, server: String?, conversationId: String, requestCode: Int): PendingIntent? {
+  private fun openIntent(
+    context: Context,
+    server: String?,
+    conversationId: String,
+    requestCode: Int,
+    messageId: String? = null,
+    threadRootId: String? = null,
+  ): PendingIntent? {
     val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
       .putExtra(MissedCallNotification.EXTRA_ACTION, MissedCallNotification.ACTION_OPEN)
       .putExtra(MissedCallNotification.EXTRA_CONVERSATION_ID, conversationId)
       .putExtra(MissedCallNotification.EXTRA_SERVER_ID, server ?: CallServers.DEFAULT_ID)
+    if (messageId != null) intent.putExtra(EXTRA_MESSAGE_ID, messageId)
+    if (threadRootId != null) intent.putExtra(EXTRA_THREAD_ROOT_ID, threadRootId)
     return PendingIntent.getActivity(
       context,
       requestCode,
@@ -436,6 +452,9 @@ object MessageNotifications {
     var hidden: Boolean = false,
     /** Why the last reply was not sent, shown under the conversation. */
     var failure: String? = null,
+    /** The newest pushed message, and its thread's root when it is a reply (the tap opens it). */
+    var lastMessageId: String? = null,
+    var threadRootId: String? = null,
   )
 
   private fun prefs(context: Context) =
@@ -470,6 +489,8 @@ object MessageNotifications {
         grant = o.optString("grant").ifBlank { null },
         hidden = o.optBoolean("hidden"),
         failure = o.optString("failure").ifBlank { null },
+        lastMessageId = o.optString("last_message").ifBlank { null },
+        threadRootId = o.optString("thread_root").ifBlank { null },
         lines = MutableList(lines.length()) { i ->
           val l = lines.getJSONObject(i)
           Line(
@@ -507,6 +528,8 @@ object MessageNotifications {
       .put("grant", c.grant ?: "")
       .put("hidden", c.hidden)
       .put("failure", c.failure ?: "")
+      .put("last_message", c.lastMessageId ?: "")
+      .put("thread_root", c.threadRootId ?: "")
       .put("lines", lines)
     prefs(context).edit().putString(key(c.server, c.id), o.toString()).apply()
   }

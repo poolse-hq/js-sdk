@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
-import { Animated, PanResponder } from 'react-native';
+import { Animated, PanResponder, type PanResponderGestureState } from 'react-native';
+import { claimsListDrag } from './sheetDrag.js';
 
 interface Options {
   /** Called once the dismiss animation completes. */
@@ -16,6 +17,12 @@ interface Options {
    * vertical velocity) also commit regardless of distance.
    */
   dismissThreshold?: number;
+  /**
+   * Whether the sheet's list is scrolled to its top. When given, the
+   * returned `listPanHandlers` (spread on the view around the list) take
+   * a downward drag from the list once it can't scroll further (B011).
+   */
+  isListAtTop?: () => boolean;
 }
 
 /**
@@ -29,55 +36,70 @@ interface Options {
  * upward drags pass through to children (so a FlatList inside the
  * sheet can still scroll normally).
  */
-export function useDismissableSheet({ onClose, sheetHeight, dismissThreshold = 0.22 }: Options) {
+export function useDismissableSheet({
+  onClose,
+  sheetHeight,
+  dismissThreshold = 0.22,
+  isListAtTop,
+}: Options) {
+  const atTopRef = useRef(isListAtTop);
+  atTopRef.current = isListAtTop;
   const translateY = useRef(new Animated.Value(0)).current;
 
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_, g) => {
-          // Only claim on clear downward intent. Lets the FlatList
-          // inside the sheet handle vertical scrolls upward.
-          return g.dy > 6 && g.dy > Math.abs(g.dx);
-        },
-        onPanResponderMove: (_, g) => {
-          // Only follow downward drag (positive dy). Upward goes
-          // back to 0 — sheet can't be pulled UP past its anchor.
-          translateY.setValue(Math.max(0, g.dy));
-        },
-        onPanResponderRelease: (_, g) => {
-          const committed = g.dy > sheetHeight * dismissThreshold || g.vy > 0.6;
-          if (committed) {
-            // Animate the sheet off-screen, THEN fire onClose. Without
-            // this the modal's own slide-out + our reset would fight.
-            Animated.timing(translateY, {
-              toValue: sheetHeight,
-              duration: 180,
-              useNativeDriver: true,
-            }).start(() => {
-              translateY.setValue(0);
-              onClose();
-            });
-          } else {
-            Animated.spring(translateY, {
-              toValue: 0,
-              useNativeDriver: true,
-              speed: 22,
-              bounciness: 4,
-            }).start();
-          }
-        },
-        onPanResponderTerminate: () => {
-          Animated.spring(translateY, {
-            toValue: 0,
+  const { panResponder, listResponder } = useMemo(() => {
+    const settle = () =>
+      Animated.spring(translateY, {
+        toValue: 0,
+        useNativeDriver: true,
+        speed: 22,
+        bounciness: 4,
+      }).start();
+    const follow = {
+      onPanResponderMove: (_: unknown, g: PanResponderGestureState) => {
+        // Only follow downward drag (positive dy). Upward goes
+        // back to 0 — sheet can't be pulled UP past its anchor.
+        translateY.setValue(Math.max(0, g.dy));
+      },
+      onPanResponderRelease: (_: unknown, g: PanResponderGestureState) => {
+        const committed = g.dy > sheetHeight * dismissThreshold || g.vy > 0.6;
+        if (committed) {
+          // Animate the sheet off-screen, THEN fire onClose. Without
+          // this the modal's own slide-out + our reset would fight.
+          Animated.timing(translateY, {
+            toValue: sheetHeight,
+            duration: 180,
             useNativeDriver: true,
-            speed: 22,
-            bounciness: 4,
-          }).start();
-        },
+          }).start(() => {
+            translateY.setValue(0);
+            onClose();
+          });
+        } else {
+          settle();
+        }
+      },
+      onPanResponderTerminate: settle,
+    };
+    return {
+      panResponder: PanResponder.create({
+        // Only claim on clear downward intent. Lets the FlatList
+        // inside the sheet handle vertical scrolls upward.
+        onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && g.dy > Math.abs(g.dx),
+        ...follow,
       }),
-    [onClose, sheetHeight, dismissThreshold, translateY],
-  );
+      // On the list: take the drag before the list does, but only once
+      // it is scrolled to its top (B011); otherwise the list scrolls.
+      listResponder: PanResponder.create({
+        onMoveShouldSetPanResponderCapture: (_, g) =>
+          claimsListDrag(g.dy, g.dx, atTopRef.current?.() ?? false),
+        onPanResponderTerminationRequest: () => false,
+        ...follow,
+      }),
+    };
+  }, [onClose, sheetHeight, dismissThreshold, translateY]);
 
-  return { translateY, panHandlers: panResponder.panHandlers };
+  return {
+    translateY,
+    panHandlers: panResponder.panHandlers,
+    listPanHandlers: listResponder.panHandlers,
+  };
 }

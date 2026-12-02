@@ -8,7 +8,10 @@ import { useTheme } from './theme/PoolseTheme.js';
 
 export interface ThreadSummaryProps {
   /** The thread's root: `reply_count`, `last_reply_at`, `thread_participants`. */
-  message: Pick<Message, 'reply_count' | 'last_reply_at' | 'thread_participants'>;
+  message: Pick<
+    Message,
+    'reply_count' | 'last_reply_at' | 'thread_participants' | 'thread_unread_count'
+  >;
   onPress: () => void;
   labelFor?: (externalId: string) => string;
   avatarFor?: (externalId: string) => string | null;
@@ -32,11 +35,13 @@ export function ThreadSummary({
   if (count <= 0) return null;
   const label = threadSummaryText(count, message.last_reply_at);
   const people = stackedParticipants(message.thread_participants);
+  // Unread replies in a followed thread (B021), kept on the server.
+  const unread = message.thread_unread_count ?? 0;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${label}. Open thread`}
+      accessibilityLabel={`${label}${unread > 0 ? `, ${unread} unread` : ''}. Open thread`}
       hitSlop={4}
       style={({ pressed }) => [
         styles.row,
@@ -77,6 +82,13 @@ export function ThreadSummary({
       >
         {label}
       </Text>
+      {unread > 0 ? (
+        <View style={[styles.unread, { backgroundColor: theme.colors.badge }]}>
+          <Text style={[styles.unreadText, { color: theme.colors.badgeText }]}>
+            {unread > 99 ? '99+' : unread}
+          </Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -105,6 +117,16 @@ function Participant({
 }
 
 const styles = StyleSheet.create({
+  unread: {
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 5,
+    marginLeft: 6,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  unreadText: { fontSize: 11, fontWeight: '700' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

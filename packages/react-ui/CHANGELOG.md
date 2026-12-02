@@ -18,6 +18,7 @@ All notable changes to `@poolse/react-ui` are documented here. Format follows
 
 - `ThreadView` marks its thread read on the server while open (`markThreadRead`, default true), so thread replies stay read after a restart and on other devices. (B021)
 - Forum posts, one design with React Native (B024 / B027): `ForumPostList` shows each post's status chip, snippet and assignee, strikes done/closed titles through and counts comments; `ForumPost` gains optional `status`, `snippet`, `assigneeName`. New `ForumPostStatusChip`, `ForumPostTitle` and `ForumPostView` (title + status — a status picker when `onChangeStatus` is given — author, assignee, tags, the description, and the comments as the post's thread replies with a "Write a comment…" composer). `ThreadView` gains `title`, `rootContent`, `placeholder`, `emptyText`.
+- `ThreadSummary` shows the thread's unread replies (`thread_unread_count`) as a badge (`.poolse-thread-summary__unread`). (B021)
 
 ### Changed
 

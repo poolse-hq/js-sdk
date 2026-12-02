@@ -332,6 +332,9 @@ class PoolseCallsModule : Module() {
       ?: context?.let { ServerRegistry.servers(it).get(null)?.id }
     // A meeting notice's tap / Join (MeetingNotification).
     val meetingId = intent.getStringExtra(MeetingNotification.EXTRA_SCHEDULED_MEETING_ID)
+    // A chat notification's tap: the message, and its thread (B013).
+    val messageId = intent.getStringExtra(MessageNotifications.EXTRA_MESSAGE_ID)
+    val threadRootId = intent.getStringExtra(MessageNotifications.EXTRA_THREAD_ROOT_ID)
     for (key in listOf(
       MissedCallNotification.EXTRA_SERVER_ID,
       MissedCallNotification.EXTRA_ACTION,
@@ -339,6 +342,8 @@ class PoolseCallsModule : Module() {
       MissedCallNotification.EXTRA_CALL_ID,
       MissedCallNotification.EXTRA_MEDIA,
       MeetingNotification.EXTRA_SCHEDULED_MEETING_ID,
+      MessageNotifications.EXTRA_MESSAGE_ID,
+      MessageNotifications.EXTRA_THREAD_ROOT_ID,
     )) intent.removeExtra(key)
     if (meetingId != null) {
       context?.let { MeetingNotification.cancel(it, meetingId) }
@@ -352,6 +357,8 @@ class PoolseCallsModule : Module() {
       "media" to media,
       "serverId" to serverId,
       "scheduledMeetingId" to meetingId,
+      "messageId" to messageId,
+      "threadRootId" to threadRootId,
     )
   }
 

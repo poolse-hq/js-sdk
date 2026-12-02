@@ -350,6 +350,48 @@ final class RuntimeTests: XCTestCase {
     XCTAssertEqual(r.media.log.last, "leave")
   }
 
+  func testWithTheServersAloneTimeoutItWaitsAndReadsTheEndAsAlone() {
+    let r = Rig()
+    r.runtime.onRing(ring("c1"))
+    r.runtime.answer()
+    var b = bundle("c1")
+    b.aloneTimeoutS = 180
+    r.http.lastCb!(.ok(b))
+    r.runtime.onMediaConnected()
+    r.runtime.onRemoteCount(1)
+    r.runtime.onRemoteCount(0)
+    r.timers.fire("alone_probe")
+    r.http.lastReconnectCb!(.ok(bundle("c1")))
+    r.timers.fire("alone_probe")
+    r.http.lastReconnectCb!(.ok(bundle("c1")))
+    XCTAssertEqual(r.runtime.currentState().phase, .active)
+    XCTAssertEqual(r.timers.scheduled["alone_probe"]?.0, 185_000)
+    r.timers.now += 185_000
+    r.timers.fire("alone_probe")
+    r.http.lastReconnectCb!(.gone)
+    XCTAssertEqual(r.runtime.currentState().phase, .ended)
+    XCTAssertEqual(r.runtime.currentState().reason, .alone)
+    XCTAssertFalse(r.http.log.contains("hangup:c1:ctl-c1"))
+  }
+
+  func testAnAloneTimeoutOfZeroKeepsTheCallOpen() {
+    let r = Rig()
+    r.runtime.onRing(ring("c1"))
+    r.runtime.answer()
+    var b = bundle("c1")
+    b.aloneTimeoutS = 0
+    r.http.lastCb!(.ok(b))
+    r.runtime.onMediaConnected()
+    r.runtime.onRemoteCount(1)
+    r.runtime.onRemoteCount(0)
+    r.timers.fire("alone_probe")
+    r.http.lastReconnectCb!(.ok(bundle("c1")))
+    r.timers.fire("alone_probe")
+    r.http.lastReconnectCb!(.ok(bundle("c1")))
+    XCTAssertEqual(r.runtime.currentState().phase, .active)
+    XCTAssertNil(r.timers.scheduled["alone_probe"])
+  }
+
   func testAloneButStillLiveToTheServerLeavesShortlyAfter() {
     let r = Rig()
     r.activeCall()

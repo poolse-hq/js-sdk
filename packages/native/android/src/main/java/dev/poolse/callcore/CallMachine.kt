@@ -19,7 +19,10 @@ enum class Phase { IDLE, RINGING_IN, RINGING_OUT, CONNECTING, ACTIVE, RECONNECTI
 enum class Direction { INCOMING, OUTGOING, JOINED }
 
 enum class EndReason {
-  LEFT, FINISHED, DECLINED_ALL, BUSY_ALL, NO_ANSWER, CANCELLED, CONNECTION_LOST, FAILED;
+  LEFT, FINISHED, DECLINED_ALL, BUSY_ALL, NO_ANSWER, CANCELLED, CONNECTION_LOST, FAILED,
+
+  /** The server ended the call: one person was left alone for its `alone_timeout_s` (B007). */
+  ALONE;
 
   val wire: String get() = name.lowercase()
 }
@@ -243,7 +246,10 @@ object CallMachine {
           listOf(Effect.RingbackStop, Effect.MediaLeave, Effect.CallSessionStop),
         )
         Phase.ACTIVE, Phase.RECONNECTING -> Transition(
-          s.copy(phase = Phase.ENDED, reason = EndReason.FINISHED),
+          s.copy(
+            phase = Phase.ENDED,
+            reason = if (e.reason == "alone") EndReason.ALONE else EndReason.FINISHED,
+          ),
           listOf(Effect.MediaLeave, Effect.CallSessionStop),
         )
         // CONNECTING may already have joined media (HTTP_OK came back):
@@ -258,7 +264,10 @@ object CallMachine {
         // actually happened. Display only — nothing left to tear down.
         Phase.ENDED -> {
           val outcome = ringOutcome(e.reason)
-          if (s.direction == Direction.OUTGOING && s.reason == EndReason.FINISHED &&
+          if (s.reason == EndReason.FINISHED && e.reason == "alone") {
+            // The socket's reason-less finish came first; the push says why.
+            Transition(s.copy(reason = EndReason.ALONE), emptyList())
+          } else if (s.direction == Direction.OUTGOING && s.reason == EndReason.FINISHED &&
             outcome != EndReason.FINISHED
           ) Transition(s.copy(reason = outcome), emptyList()) else noop(s)
         }

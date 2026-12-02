@@ -18,6 +18,7 @@ versions follow [semver](https://semver.org).
   `MessageSwipeAction`, `MessageSwipeActions` exported. Bubbles layout only.
 - `ThreadView` marks its thread read on the server while open (`markThreadRead`, default true), so thread replies stay read after a restart and on other devices. (B021)
 - Forum posts, one design with the web (B024 / B027): `ForumPostList` shows status chips, snippet and assignee, strikes done/closed titles through and counts comments; `ForumPost` gains optional `status`, `snippet`, `assigneeName`. New `ForumPostStatusChip`, `forumStatusColor`, `ForumPostTitle` and `ForumPostView` (title + status — tap to change with `onChangeStatus` — author, assignee, tags, description, comments as thread replies). `ThreadView` gains `title`, `rootContent`, `placeholder`, `emptyText`.
+- `ThreadSummary` shows the thread's unread replies (`thread_unread_count`) as a badge, and says so to screen readers. (B021)
 
 ### Changed
 
@@ -32,6 +33,8 @@ versions follow [semver](https://semver.org).
 ### Fixed
 
 - `VoiceMessagePlayer`: play and pause are `PoolseIcon` icons (new names `play`, `pause`) instead of text glyphs (B004); the transcript line follows `transcriptStateOf` (failed / unavailable, never "Transcribing…" for ever) (B002).
+- `PoolseIcon`: filled shapes (the `more-h` dots, every `*-fill` icon) take the icon's `color` instead of rendering black — `currentColor` is written into the SVG and passed to `SvgXml` as `color`. (B016)
+- `ThreadView`: the sheet closes on a pull-down from the reply list too once it is scrolled to the top (or all fits), not only from the header. `MessageList` gains `onAtOldestChange(atOldest)`. (B011)
 
 ## [3.11.0] - 2026-12-01
 

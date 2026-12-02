@@ -40,6 +40,9 @@ public final class CallCoreRuntime {
   /// …unless someone is being rung into it: ask again this often until
   /// they pick up or it rings out.
   public static let ALONE_RINGING_RECHECK_MS: Int64 = 5_000
+  /// With the server's `alone_timeout_s` (B007) the server ends the call (reason
+  /// `alone`); this core leaves by itself only this long after that, as a fallback.
+  public static let ALONE_SERVER_MARGIN_MS: Int64 = 5_000
 
   private let http: HttpPort
   private let media: MediaPort
@@ -67,6 +70,8 @@ public final class CallCoreRuntime {
   private var resolved: [String] = []
   /// The call whose media has had someone else in it (for `onRemoteCount`).
   private var remoteSeenFor: String?
+  /// When this device was last left alone in the call (for the server's `alone_timeout_s`).
+  private var aloneSinceMs: Int64 = 0
   /// While `moveToRoom` connects: the room's bundle it came from, to go
   /// back to if the new room cannot be joined.
   private var movingFrom: CallSessionBundle?
@@ -298,6 +303,7 @@ public final class CallCoreRuntime {
       // In a breakout room the others are in the call's other rooms.
       guard state.phase == .active, callKind != "room", remoteSeenFor == callId,
             bundle?.breakoutRoomId == nil else { return }
+      aloneSinceMs = timers.nowMs()
       scheduleAloneProbe(callId, attempt: 0)
     }
   }
@@ -318,6 +324,10 @@ public final class CallCoreRuntime {
     guard state.phase == .active, let b = bundle, b.breakoutRoomId == nil else { return }
     let g = gen
     let last = attempt == CallCoreRuntime.ALONE_PROBES_MS.count - 1
+    // The server's own limit (B007): past it, a call found over ended for
+    // being alone.
+    let limit = b.aloneTimeoutS
+    let serverEndsAt: Int64? = limit.flatMap { $0 > 0 ? aloneSinceMs + Int64($0) * 1000 : nil }
     // A still-live answer carries a fresh bundle; the current one stays
     // in use (its token is still good), so it is dropped.
     http.reconnect(current: b) { [weak self] res in
@@ -325,11 +335,17 @@ public final class CallCoreRuntime {
         guard let self = self, g == self.gen, self.state.callId == callId else { return }
         switch res {
         case .gone:
-          self.dispatch(.callFinished(callId: callId, reason: "finished"))
+          let alone = serverEndsAt.map { self.timers.nowMs() >= $0 } ?? false
+          self.dispatch(.callFinished(callId: callId, reason: alone ? "alone" : "finished"))
         case let .ok(fresh) where fresh.ringing > 0:
           self.scheduleAloneProbe(callId, attempt: 0, delayMs: CallCoreRuntime.ALONE_RINGING_RECHECK_MS)
         default:
-          if last { self.leaveAlone(callId) } else { self.scheduleAloneProbe(callId, attempt: attempt + 1) }
+          guard last else { self.scheduleAloneProbe(callId, attempt: attempt + 1); return }
+          guard let limit = limit else { self.leaveAlone(callId); return }
+          // `0`: the server keeps calls with one person open; so does this core.
+          guard limit > 0, let endsAt = serverEndsAt else { return }
+          let wait = endsAt + CallCoreRuntime.ALONE_SERVER_MARGIN_MS - self.timers.nowMs()
+          if wait <= 0 { self.leaveAlone(callId) } else { self.scheduleAloneProbe(callId, attempt: attempt, delayMs: wait) }
         }
       }
     }

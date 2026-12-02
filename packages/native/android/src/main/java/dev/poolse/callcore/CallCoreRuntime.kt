@@ -63,6 +63,8 @@ class CallCoreRuntime(
 
   /** The call whose media has had someone else in it (for [onRemoteCount]). */
   private var remoteSeenFor: String? = null
+  /** When this device was last left alone in the call (for the server's `alone_timeout_s`). */
+  private var aloneSinceMs: Long = 0L
 
   /**
    * While [moveToRoom] connects: the room's bundle it came from, to go
@@ -137,6 +139,13 @@ class CallCoreRuntime(
      * they pick up or it rings out.
      */
     const val ALONE_RINGING_RECHECK_MS = 5_000L
+
+    /**
+     * With the server's `alone_timeout_s` (B007) the server ends the call
+     * (reason `alone`); this core leaves by itself only this long after
+     * that, as a fallback.
+     */
+    const val ALONE_SERVER_MARGIN_MS = 5_000L
   }
 
   // ── inputs from adapters ────────────────────────────────────────────
@@ -325,6 +334,7 @@ class CallCoreRuntime(
     // In a breakout room the others are in the call's other rooms.
     if (state.phase != Phase.ACTIVE || callKind == "room" || remoteSeenFor != callId) return@post
     if (bundle?.breakoutRoomId != null) return@post
+    aloneSinceMs = timers.nowMs()
     scheduleAloneProbe(callId, 0)
   }
 
@@ -342,16 +352,29 @@ class CallCoreRuntime(
     if (b.breakoutRoomId != null) return
     val g = gen
     val last = attempt == ALONE_PROBES_MS.size - 1
+    // The server's own limit (B007): past it, a call found over ended for
+    // being alone.
+    val limit = b.aloneTimeoutS
+    val serverEndsAt = limit?.takeIf { it > 0 }?.let { aloneSinceMs + it * 1000L }
     // A still-live answer carries a fresh bundle; the current one stays
     // in use (its token is still good), so it is dropped.
     http.reconnect(b) { res ->
       post {
         if (g != gen || state.callId != callId) return@post
         when {
-          res == HttpResult.Gone -> dispatch(Event.CallFinished(callId, "finished"))
+          res == HttpResult.Gone -> {
+            val alone = serverEndsAt != null && timers.nowMs() >= serverEndsAt
+            dispatch(Event.CallFinished(callId, if (alone) "alone" else "finished"))
+          }
           res is HttpResult.Ok && res.bundle.ringing > 0 ->
             scheduleAloneProbe(callId, 0, ALONE_RINGING_RECHECK_MS)
-          last -> leaveAlone(callId)
+          last && limit == null -> leaveAlone(callId)
+          // `0`: the server keeps calls with one person open; so does this core.
+          last && limit == 0 -> Unit
+          last -> {
+            val wait = serverEndsAt!! + ALONE_SERVER_MARGIN_MS - timers.nowMs()
+            if (wait <= 0) leaveAlone(callId) else scheduleAloneProbe(callId, attempt, wait)
+          }
           else -> scheduleAloneProbe(callId, attempt + 1)
         }
       }

@@ -71,6 +71,12 @@ data class CallSessionBundle(
    */
   val breakoutRoomId: String? = null,
   val breakoutName: String? = null,
+  /**
+   * The install's `alone_timeout_s` (B007): the server ends a call left
+   * with one person this long after; `0` = never; null from an older
+   * server (the core then leaves by itself after its own probes).
+   */
+  val aloneTimeoutS: Int? = null,
 )
 
 /** LiveKit (or any SFU) — media only, no lifecycle opinions. */

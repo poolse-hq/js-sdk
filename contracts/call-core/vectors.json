@@ -593,6 +593,26 @@
     },
 
     {
+      "name": "the server ending a call left alone says so (B007)",
+      "scenario": "s3",
+      "given": { "phase": "active", "callId": "c1" },
+      "event": { "type": "CALL_FINISHED", "callId": "c1", "reason": "alone" },
+      "expect": {
+        "phase": "ended",
+        "reason": "alone",
+        "effects": ["MEDIA_LEAVE", "CALL_SESSION_STOP"]
+      }
+    },
+
+    {
+      "name": "a later finish with reason alone corrects a generic ended (B007)",
+      "scenario": "s3",
+      "given": { "phase": "ended", "callId": "c1", "direction": "incoming", "reason": "finished" },
+      "event": { "type": "CALL_FINISHED", "callId": "c1", "reason": "alone" },
+      "expect": { "phase": "ended", "reason": "alone", "effects": [] }
+    },
+
+    {
       "name": "finish of a different call is ignored",
       "scenario": "s14",
       "given": { "phase": "active", "callId": "c1" },

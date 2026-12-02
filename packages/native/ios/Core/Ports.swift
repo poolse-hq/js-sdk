@@ -60,11 +60,15 @@ public struct CallSessionBundle: Equatable {
   /// for the call's main room.
   public var breakoutRoomId: String?
   public var breakoutName: String?
+  /// The install's `alone_timeout_s` (B007): the server ends a call left with
+  /// one person this long after; `0` = never; nil from an older server (the
+  /// core then leaves by itself after its own probes).
+  public var aloneTimeoutS: Int?
 
   public init(callId: String, conversationId: String, conversationName: String?, media: String,
               created: Bool, livekitUrl: String, livekitToken: String, controlToken: String,
               kind: String = "call", ringing: Int = 0, recording: String? = nil, transcription: String? = nil,
-              breakoutRoomId: String? = nil, breakoutName: String? = nil) {
+              breakoutRoomId: String? = nil, breakoutName: String? = nil, aloneTimeoutS: Int? = nil) {
     self.callId = callId
     self.conversationId = conversationId
     self.conversationName = conversationName
@@ -79,6 +83,7 @@ public struct CallSessionBundle: Equatable {
     self.transcription = transcription
     self.breakoutRoomId = breakoutRoomId
     self.breakoutName = breakoutName
+    self.aloneTimeoutS = aloneTimeoutS
   }
 }
 
@@ -251,6 +256,8 @@ public enum EndReason: String {
   case cancelled = "CANCELLED"
   case connectionLost = "CONNECTION_LOST"
   case failed = "FAILED"
+  /// The server ended the call: one person was left alone for its `alone_timeout_s` (B007).
+  case alone = "ALONE"
 
   /// Wire form: lowercase snake (e.g. "declined_all").
   public var wire: String { rawValue.lowercased() }

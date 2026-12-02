@@ -27,13 +27,15 @@ export function ThreadSummary({ message, onOpen, maxAvatars = 3, className }: Th
   const participants = (message.thread_participants ?? []).slice(0, maxAvatars);
   const replies = `${count} ${count === 1 ? 'reply' : 'replies'}`;
   const last = formatRelativeTime(message.last_reply_at, now);
+  // Unread replies in a followed thread (B021), kept on the server.
+  const unread = message.thread_unread_count ?? 0;
 
   return (
     <button
       type="button"
       className={['poolse-thread-summary', className].filter(Boolean).join(' ')}
       onClick={onOpen}
-      aria-label={`View ${replies}`}
+      aria-label={`View ${replies}${unread > 0 ? `, ${unread} unread` : ''}`}
     >
       {participants.length > 0 ? (
         <span className="poolse-thread-summary__avatars" aria-hidden="true">
@@ -46,6 +48,9 @@ export function ThreadSummary({ message, onOpen, maxAvatars = 3, className }: Th
       )}
       <span className="poolse-thread-summary__count">{replies}</span>
       {last ? <span className="poolse-thread-summary__last">· last reply {last}</span> : null}
+      {unread > 0 ? (
+        <span className="poolse-thread-summary__unread">{unread > 99 ? '99+' : unread}</span>
+      ) : null}
     </button>
   );
 }

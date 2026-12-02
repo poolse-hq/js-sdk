@@ -13,6 +13,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 
 import { indexOfMessage } from './internal/messageFocus.js';
+import { atOldestEnd } from './internal/sheetDrag.js';
 import { PoolseIcon } from './primitives/PoolseIcon.js';
 import { useTheme } from './theme/PoolseTheme.js';
 
@@ -62,6 +63,12 @@ export interface MessageListProps {
    * parent tell whether a row (e.g. the "New messages" line) was seen.
    */
   onVisibleItemsChange?: (keys: string[]) => void;
+  /**
+   * Whether the list shows its oldest end (the visual top: nothing more
+   * to scroll up to). A sheet uses it to let a pull-down on the list
+   * close it (B011). Also true while everything fits.
+   */
+  onAtOldestChange?: (atOldest: boolean) => void;
 }
 
 // How far above the bottom (in pixels — the list is inverted, so
@@ -91,6 +98,7 @@ export function MessageList({
   scrollToMessageId = null,
   scrollRequest = 0,
   onVisibleItemsChange,
+  onAtOldestChange,
 }: MessageListProps) {
   const theme = useTheme();
   const flatListRef = useRef<FlatList<MessageListItem>>(null);
@@ -125,12 +133,31 @@ export function MessageList({
     setNewCount((n) => n + 1);
   }, [messages, atBottom, meId]);
 
-  const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const y = e.nativeEvent.contentOffset.y;
-    const next = y <= AT_BOTTOM_THRESHOLD;
-    setAtBottom((prev) => (prev === next ? prev : next));
-    if (next) setNewCount(0);
+  // The oldest end (the visual top of the inverted list) is in view.
+  const oldestCbRef = useRef(onAtOldestChange);
+  oldestCbRef.current = onAtOldestChange;
+  const metrics = useRef({ y: 0, height: 0, content: 0 });
+  const lastOldest = useRef<boolean | null>(null);
+  const reportOldest = useCallback(() => {
+    const m = metrics.current;
+    const next = atOldestEnd(m.y, m.height, m.content);
+    if (next === lastOldest.current) return;
+    lastOldest.current = next;
+    oldestCbRef.current?.(next);
   }, []);
+
+  const handleScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
+      const y = contentOffset.y;
+      const next = y <= AT_BOTTOM_THRESHOLD;
+      setAtBottom((prev) => (prev === next ? prev : next));
+      if (next) setNewCount(0);
+      metrics.current = { y, height: layoutMeasurement.height, content: contentSize.height };
+      reportOldest();
+    },
+    [reportOldest],
+  );
 
   // Jump to a message. FlatList can only scroll to a row it has
   // measured; for one further back, `onScrollToIndexFailed` first
@@ -227,6 +254,14 @@ export function MessageList({
         onEndReachedThreshold={0.3}
         onScrollToIndexFailed={onScrollToIndexFailed}
         onScroll={handleScroll}
+        onLayout={(e) => {
+          metrics.current.height = e.nativeEvent.layout.height;
+          reportOldest();
+        }}
+        onContentSizeChange={(_w, h) => {
+          metrics.current.content = h;
+          reportOldest();
+        }}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={VIEWABILITY}
         scrollEventThrottle={32}

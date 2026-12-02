@@ -197,10 +197,17 @@ public enum CallMachine {
       case .ringingOut:
         return Transition(s.with(phase: .ended, reason: .some(ringOutcome(reason))),
                           [.ringbackStop, .mediaLeave, .callSessionStop])
-      case .active, .reconnecting, .connecting:
+      case .active, .reconnecting:
+        let ended: EndReason = reason == "alone" ? .alone : .finished
+        return Transition(s.with(phase: .ended, reason: .some(ended)), [.mediaLeave, .callSessionStop])
+      case .connecting:
         return Transition(s.with(phase: .ended, reason: .some(.finished)), [.mediaLeave, .callSessionStop])
       case .ended:
         let outcome = ringOutcome(reason)
+        if s.reason == .finished && reason == "alone" {
+          // The socket's reason-less finish came first; the push says why.
+          return Transition(s.with(reason: .some(.alone)), [])
+        }
         if s.direction == .outgoing && s.reason == .finished && outcome != .finished {
           return Transition(s.with(reason: .some(outcome)), [])
         }

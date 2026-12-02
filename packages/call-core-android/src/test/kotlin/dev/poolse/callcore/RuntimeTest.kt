@@ -242,6 +242,46 @@ class RuntimeTest {
   }
 
   @Test
+  fun `with the server's alone timeout it waits for the server and reads its end as alone`() {
+    val r = Rig()
+    r.runtime.onRing(ring("c1"))
+    r.runtime.answer()
+    r.http.lastCb!!(HttpResult.Ok(bundle("c1").copy(aloneTimeoutS = 180)))
+    r.runtime.onMediaConnected()
+    r.runtime.onRemoteCount(1)
+    r.runtime.onRemoteCount(0)
+    r.timers.fire("alone_probe")
+    r.http.lastReconnectCb!!(HttpResult.Ok(bundle("c1")))
+    r.timers.fire("alone_probe")
+    r.http.lastReconnectCb!!(HttpResult.Ok(bundle("c1")))
+    assertEquals(Phase.ACTIVE, r.runtime.currentState().phase)
+    assertEquals(185_000L, r.timers.scheduled["alone_probe"]?.first)
+    r.timers.now += 185_000L
+    r.timers.fire("alone_probe")
+    r.http.lastReconnectCb!!(HttpResult.Gone)
+    assertEquals(Phase.ENDED, r.runtime.currentState().phase)
+    assertEquals(EndReason.ALONE, r.runtime.currentState().reason)
+    assertTrue(!r.http.log.contains("hangup:c1:ctl-c1"))
+  }
+
+  @Test
+  fun `an alone timeout of 0 keeps the call open`() {
+    val r = Rig()
+    r.runtime.onRing(ring("c1"))
+    r.runtime.answer()
+    r.http.lastCb!!(HttpResult.Ok(bundle("c1").copy(aloneTimeoutS = 0)))
+    r.runtime.onMediaConnected()
+    r.runtime.onRemoteCount(1)
+    r.runtime.onRemoteCount(0)
+    r.timers.fire("alone_probe")
+    r.http.lastReconnectCb!!(HttpResult.Ok(bundle("c1")))
+    r.timers.fire("alone_probe")
+    r.http.lastReconnectCb!!(HttpResult.Ok(bundle("c1")))
+    assertEquals(Phase.ACTIVE, r.runtime.currentState().phase)
+    assertEquals(null, r.timers.scheduled["alone_probe"])
+  }
+
+  @Test
   fun `alone but still live to the server leaves shortly after`() {
     val r = Rig()
     r.activeCall()

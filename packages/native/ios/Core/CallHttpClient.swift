@@ -184,7 +184,9 @@ public final class CallHttpClient: HttpPort {
       recording: optObjectText(call, "recording") ?? current?.recording,
       transcription: optObjectText(call, "transcription") ?? current?.transcription,
       breakoutRoomId: breakout.flatMap { optString($0, "room_id") },
-      breakoutName: breakout.flatMap { optString($0, "name") }
+      breakoutName: breakout.flatMap { optString($0, "name") },
+      aloneTimeoutS: (root["alone_timeout_s"] as? NSNumber).map { $0.intValue }.flatMap { $0 >= 0 ? $0 : nil }
+        ?? current?.aloneTimeoutS
     )
   }
 

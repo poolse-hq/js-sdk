@@ -50,6 +50,12 @@ export interface Snapshot {
     | 'connection_lost'
     | 'failed'
     /**
+     * The server ended the call after you were left alone for its
+     * `alone_timeout_s` (B007). Say "Ended: everyone else left"
+     * (`callEndReasonText` in @poolse/sdk).
+     */
+    | 'alone'
+    /**
      * You took this call on another of your devices (`moveCallHere`
      * there): it goes on without this one. Say "Moved to your other
      * device", not "Call ended". Absent before 3.10.
@@ -380,6 +386,13 @@ export interface CallAction {
   serverId?: string | null;
   /** A meeting notice's scheduled meeting; null for missed calls. Absent before 3.10. */
   scheduledMeetingId?: string | null;
+  /**
+   * A chat notification's tap (Android): the newest message it showed,
+   * and the root of its thread when that message is a thread reply —
+   * open the thread at `messageId` (B013). Null otherwise.
+   */
+  messageId?: string | null;
+  threadRootId?: string | null;
 }
 
 /**
