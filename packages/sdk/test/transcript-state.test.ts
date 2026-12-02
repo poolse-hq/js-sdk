@@ -41,7 +41,7 @@ describe('transcriptStateOf', () => {
 
   it('labels', () => {
     expect(transcriptStateLabel('pending')).toBe('Transcribing…');
-    expect(transcriptStateLabel('failed')).toBe('Transcript failed');
+    expect(transcriptStateLabel('failed')).toBe('No transcript');
     expect(transcriptStateLabel('unavailable')).toBe('No transcript');
     expect(transcriptStateLabel('ready')).toBeNull();
     expect(transcriptStateLabel('none')).toBeNull();

@@ -374,7 +374,7 @@ describe('media, emoji, actions', () => {
     const play = getByLabelText('Play voice message');
     expect(play.querySelector('svg')).toBeTruthy();
     expect(play.textContent).toBe('');
-    expect(container.textContent).toContain('Transcript failed');
+    expect(container.textContent).toContain('No transcript');
     expect(container.textContent).not.toContain('Transcribing');
   });
 

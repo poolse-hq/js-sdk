@@ -621,6 +621,12 @@ export interface Attachment {
   duration_ms?: number | null;
   processing_status?: ProcessingStatus | null;
   transcript_status?: AttachmentTranscriptStatus | null;
+  /**
+   * Why there is no transcript (`failed` / `unavailable`): `provider_error`
+   * (e.g. the speech account can't serve), `not_set_up`, `off`, `failed`,
+   * `timeout`. Absent on older servers.
+   */
+  transcript_error?: string | null;
   /** Voice and video messages: the Soniox transcript (plain text). */
   transcript?: string | null;
   transcript_language?: string | null;

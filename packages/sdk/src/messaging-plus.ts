@@ -420,8 +420,12 @@ export const VIDEO_MESSAGE_MAX_MS = 300_000;
  */
 export type TranscriptState = 'ready' | 'pending' | 'failed' | 'unavailable' | 'none';
 
-/** A transcript `pending` for longer than this (since the upload) reads as failed. */
-export const TRANSCRIPT_STALE_MS = 10 * 60_000;
+/**
+ * A transcript `pending` for longer than this (since the upload) reads as
+ * failed. The server ends every job within 15 minutes; this covers older
+ * servers and an `attachment:processed` that never arrived.
+ */
+export const TRANSCRIPT_STALE_MS = 16 * 60_000;
 
 export function transcriptStateOf(
   attachment:
@@ -454,13 +458,12 @@ export function transcriptStateOf(
   }
 }
 
-/** A short line for a transcript state, or null when nothing is shown. */
+/** A short line for a transcript state ("Transcribing…", "No transcript"), or null when nothing is shown. */
 export function transcriptStateLabel(state: TranscriptState): string | null {
   switch (state) {
     case 'pending':
       return 'Transcribing…';
     case 'failed':
-      return 'Transcript failed';
     case 'unavailable':
       return 'No transcript';
     default:
