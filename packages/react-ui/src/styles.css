@@ -1208,11 +1208,15 @@
 
 .poolse-composer__input {
   flex: 1 1 auto;
+  min-width: 0;
   padding: 10px 16px;
   background: var(--poolse-surface-2);
   color: var(--poolse-ink);
   border: 1px solid var(--poolse-border);
-  border-radius: var(--poolse-radius-pill);
+  /* Half the one-line height: a pill on one line, a rounded rectangle
+     (not an egg) once the text wraps (B025). The send and attach
+     buttons stay on the bottom line (.poolse-composer__row align-items: end). */
+  border-radius: var(--poolse-composer-radius, 22px);
   font: 14.5px / 1.45 var(--poolse-font-body);
   resize: none;
   outline: none;
@@ -1259,6 +1263,10 @@
   .poolse-message-row {
     max-width: 88%;
   }
+}
+
+.poolse-composer__input[data-multiline] {
+  border-radius: var(--poolse-composer-radius-multiline, var(--poolse-radius-lg, 16px));
 }
 
 .poolse-composer__input:focus {

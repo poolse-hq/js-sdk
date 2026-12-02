@@ -20,6 +20,16 @@ describe('<MessageComposer>', () => {
     expect(button.textContent?.trim()).toBe('');
   });
 
+  it('marks the field multi-line so it turns into a rounded rectangle (B025)', () => {
+    const { container } = renderComposer(<MessageComposer onSend={vi.fn()} />);
+    const input = container.querySelector('.poolse-composer__input') as HTMLTextAreaElement;
+    expect(input.hasAttribute('data-multiline')).toBe(false);
+    fireEvent.change(input, { target: { value: 'one\ntwo' } });
+    expect(input.hasAttribute('data-multiline')).toBe(true);
+    fireEvent.change(input, { target: { value: 'one' } });
+    expect(input.hasAttribute('data-multiline')).toBe(false);
+  });
+
   it('send button is disabled when input is empty', () => {
     const { container } = renderComposer(<MessageComposer onSend={vi.fn()} />);
     const button = container.querySelector('.poolse-composer__send') as HTMLButtonElement;

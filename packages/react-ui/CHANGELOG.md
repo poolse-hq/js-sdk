@@ -12,6 +12,7 @@ All notable changes to `@poolse/react-ui` are documented here. Format follows
 - `VoiceMessagePlayer` / `VideoMessagePlayer`: the transcript line follows `transcriptStateOf` — "Transcript failed" or "No transcript" instead of "Transcribing…" for ever. (B002)
 - Composer paste (`MessageComposer`, `MentionInput`): a pasted image that the browser hands only as a clipboard item (WebKit: Safari and the macOS desktop app's web view) is attached like a picked file; a pasted screenshot without a real name is called "Pasted image <date time>.png". New export `clipboardFiles(dataTransfer)` for apps with their own input. (B008)
 - `EmojiPicker`: the category bar stays inside the picker — tabs shrink to fit and the bar scrolls sideways if there are still too many (workspace emoji + recent + nine sets used to spill past its right edge). (B023)
+- Composer (`MessageComposer`, `MentionInput`): long text no longer turns the field into an egg — it is a pill on one line and a rounded rectangle once it wraps (`data-multiline` on the textarea; `--poolse-composer-radius` / `--poolse-composer-radius-multiline` to theme it); attach, emoji and send stay on the bottom line. (B025)
 
 ## [3.11.0] - 2026-12-01
 
