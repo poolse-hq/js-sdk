@@ -255,6 +255,12 @@ export interface CallConnection {
   token: string;
   room: string;
   expires_at: number;
+  /**
+   * The install's `alone_timeout_s` (B007): the server ends a call or
+   * room after one person has been alone this long (`0` = never). When
+   * present and `aloneGraceMs` isn't set, `onAlone` waits as long.
+   */
+  alone_timeout_s?: number | null;
 }
 
 /** Connection lifecycle for a call's media. */
@@ -374,7 +380,9 @@ export interface CallRoomOptions {
   facing?: CameraFacing;
   /**
    * How long the last participant may sit alone before the call is
-   * declared over, in milliseconds. Defaults to 1500. Pass `0` to
+   * declared over, in milliseconds. Defaults to the server's
+   * `alone_timeout_s` when the connection carries it (B007: the server
+   * ends the call then, with reason `alone`), else 1500. Pass `0` to
    * disable and keep the call open indefinitely.
    *
    * The delay is not cosmetic. Two people hanging up within a frame of

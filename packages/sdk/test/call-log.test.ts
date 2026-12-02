@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  callEndReasonText,
   callLogDisplayFor,
   describeCallLog,
   formatCallDuration,
@@ -315,5 +316,14 @@ describe('rooms in the history', () => {
         callBack: false,
       });
     }
+  });
+});
+
+describe('callEndReasonText (B007)', () => {
+  it('words the server end reasons', () => {
+    expect(callEndReasonText('alone')).toBe('Ended: everyone else left');
+    expect(callEndReasonText('finished')).toBeNull();
+    expect(callEndReasonText(undefined)).toBeNull();
+    expect(callEndReasonText('no_answer')).toBe('No answer');
   });
 });

@@ -14,6 +14,7 @@ All notable changes to `@poolse/react` are documented here. Format follows
 
 - `useFeatures({ load, initial? })` → `{ catalogue, loading, error, isEnabled(key, fallback?), stateOf(key), refresh }`: the workspace's feature states (B003), replaced live on `workspace:updated` `{kind: "features"}` and reloaded after a reconnect. `load` is the app's Workspace call (`GET /workspace/v1/features`).
 - `useDirectConversation(externalId)` → `{ conversation, loading, error, isDraft, send(attrs), ensure() }`: a DM view that is a local draft until the first `send` creates the DM with the message (B006); `ensure()` creates it for a call or file share started from the draft. The new DM joins `useConversations()`.
+- `useCallRoom(...).endReason`: why the server ended the call you are in (`call:finished` `reason`, e.g. `alone` — word it with `callEndReasonText`), null while it runs; cleared by the next `join()`. (B007)
 
 ## [3.11.0] - 2026-12-01
 

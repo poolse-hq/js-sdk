@@ -148,12 +148,17 @@ function toDevices(
   return out;
 }
 
+/** onAlone fires this long after the server's `alone_timeout_s`, so the server ends the call first. */
+const ALONE_SERVER_MARGIN_MS = 5000;
+
 export class CallRoom {
   private readonly livekit: CheckedLiveKitModule;
   private readonly tokenProvider: () => Promise<CallConnection | null>;
   private readonly startWithVideo: boolean;
   private readonly startMuted: boolean;
-  private readonly aloneGraceMs: number;
+  private aloneGraceMs: number;
+  /** `aloneGraceMs` was passed: the server's `alone_timeout_s` doesn't override it. */
+  private readonly aloneGraceFixed: boolean;
 
   private facing: CameraFacing;
 
@@ -247,6 +252,7 @@ export class CallRoom {
     this.republishOnPermission = opts.republishOnPermission ?? true;
     this.facing = opts.facing ?? 'user';
     this.aloneGraceMs = opts.aloneGraceMs ?? 1500;
+    this.aloneGraceFixed = opts.aloneGraceMs !== undefined;
     this.trackProcessors = opts.trackProcessors ?? null;
     this.noiseSuppression = opts.noiseSuppression ?? true;
     this.noiseSuppressionChanged = opts.noiseSuppression === false;
@@ -367,6 +373,14 @@ export class CallRoom {
       this.holders = 0;
       this.setStatus('idle');
       return false;
+    }
+
+    // The server ends a call left with one person after its
+    // `alone_timeout_s` (reason `alone`); wait as long, so the server's
+    // end (and its reason) comes first and onAlone is the fallback.
+    const aloneS = connection.alone_timeout_s;
+    if (!this.aloneGraceFixed && typeof aloneS === 'number' && aloneS >= 0) {
+      this.aloneGraceMs = aloneS === 0 ? 0 : aloneS * 1000 + ALONE_SERVER_MARGIN_MS;
     }
 
     const room = new this.livekit.Room({

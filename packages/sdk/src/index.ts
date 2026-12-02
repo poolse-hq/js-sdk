@@ -609,6 +609,7 @@ export {
   parseCallLogBody,
   isCallLogMessage,
   isMessageVisibleTo,
+  callEndReasonText,
   describeCallLog,
   callLogDisplayFor,
   formatCallDuration,

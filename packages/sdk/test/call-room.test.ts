@@ -973,3 +973,64 @@ describe('CallRoom screen sharing', () => {
     expect(errors[0]?.message).toMatch(/not available on this platform/);
   });
 });
+
+describe('CallRoom alone timeout from the server (B007)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  function arrive(h: Harness, id: string) {
+    h.room.remoteParticipants.set(id, fakeParticipant(id));
+    h.handlers.get('participantConnected')?.();
+  }
+
+  function depart(h: Harness, id: string) {
+    h.room.remoteParticipants.delete(id);
+    h.handlers.get('participantDisconnected')?.();
+  }
+
+  it("waits for the server's alone_timeout_s when the connection carries it (B007)", async () => {
+    const h = harness();
+    const room = new CallRoom({
+      livekit: h.module,
+      tokenProvider: async () => ({ ...CONNECTION, alone_timeout_s: 180 }),
+    });
+    await room.join();
+    const alone = vi.fn();
+    room.onAlone(alone);
+    arrive(h, 'u-bob');
+    depart(h, 'u-bob');
+    vi.advanceTimersByTime(180_000);
+    expect(alone).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(5_000);
+    expect(alone).toHaveBeenCalledTimes(1);
+  });
+
+  it('an explicit aloneGraceMs wins over the server, and 0 from the server means never', async () => {
+    const h = harness();
+    const room = new CallRoom({
+      livekit: h.module,
+      tokenProvider: async () => ({ ...CONNECTION, alone_timeout_s: 180 }),
+      aloneGraceMs: 1500,
+    });
+    await room.join();
+    const alone = vi.fn();
+    room.onAlone(alone);
+    arrive(h, 'u-bob');
+    depart(h, 'u-bob');
+    vi.advanceTimersByTime(1500);
+    expect(alone).toHaveBeenCalledTimes(1);
+
+    const h2 = harness();
+    const never = new CallRoom({
+      livekit: h2.module,
+      tokenProvider: async () => ({ ...CONNECTION, alone_timeout_s: 0 }),
+    });
+    await never.join();
+    const alone2 = vi.fn();
+    never.onAlone(alone2);
+    arrive(h2, 'u-bob');
+    depart(h2, 'u-bob');
+    vi.advanceTimersByTime(600_000);
+    expect(alone2).not.toHaveBeenCalled();
+  });
+});

@@ -34,7 +34,11 @@ function fakeRoom(joinError?: Error) {
       },
     },
   );
-  return { room, raise: (err: Error) => listeners.get('onError')?.(err) };
+  return {
+    room,
+    raise: (err: Error) => listeners.get('onError')?.(err),
+    status: (s: string) => listeners.get('onStatus')?.(s),
+  };
 }
 
 function render(fake: ReturnType<typeof fakeRoom>) {
@@ -82,5 +86,39 @@ describe('useCallRoom errors', () => {
     });
     act(() => vi.advanceTimersByTime(ROOM_ERROR_MS * 3));
     expect(result.current.error?.message).toBe('no SFU');
+  });
+});
+
+describe('useCallRoom endReason (B007)', () => {
+  it('says why the server ended the call you are in, cleared by the next join', async () => {
+    const fake = fakeRoom();
+    let chat: Poolse | null = null;
+    const { result } = renderHookWithProvider(() => {
+      chat = usePoolse() as Poolse;
+      if (!vi.isMockFunction(chat.call)) vi.spyOn(chat, 'call').mockReturnValue(fake.room as never);
+      return useCallRoom('c-1', { livekit: {} as never });
+    }, scriptedFetch([]));
+    expect(result.current.endReason).toBeNull();
+    const finished = (reason: string) =>
+      act(() =>
+        (
+          chat!.realtime.conversation('c-1') as unknown as {
+            channel: { trigger(e: string, p: unknown): void };
+          }
+        ).channel.trigger('call:finished', { cv: 1, call_id: 'call-1', reason }),
+      );
+
+    // Not in the call: ignored.
+    finished('alone');
+    expect(result.current.endReason).toBeNull();
+
+    act(() => fake.status('connected'));
+    finished('alone');
+    expect(result.current.endReason).toBe('alone');
+
+    await act(async () => {
+      await result.current.join();
+    });
+    expect(result.current.endReason).toBeNull();
   });
 });

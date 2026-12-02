@@ -5,7 +5,7 @@
 //
 //   {"kind":"call","v":2,"call_id":"…","media":"audio"|"video",
 //    "caller_user_id":"uuid","started_at":ms,"ended_at":ms,
-//    "end_reason":"finished"|"declined_all"|"no_answer"|"cancelled",
+//    "end_reason":"finished"|"declined_all"|"no_answer"|"cancelled"|"alone",
 //    "duration_ms":12345|null,"joined_user_ids":["uuid",…],
 //    "participants":[{"user_id":"uuid","status":"joined"|"declined"|"busy"|"missed"}]}
 //
@@ -33,7 +33,7 @@ export type CallLogMedia = 'audio' | 'video';
 export type CallParticipantStatus = 'joined' | 'declined' | 'busy' | 'missed';
 
 /** Why a call ended, as the server recorded it. */
-export type CallEndReason = 'finished' | 'declined_all' | 'no_answer' | 'cancelled';
+export type CallEndReason = 'finished' | 'declined_all' | 'no_answer' | 'cancelled' | 'alone';
 
 /** A completed (answered or unanswered) call. */
 export interface CallLogEntry {
@@ -132,7 +132,36 @@ function isParticipantStatus(v: unknown): v is CallParticipantStatus {
 }
 
 function isEndReason(v: unknown): v is CallEndReason {
-  return v === 'finished' || v === 'declined_all' || v === 'no_answer' || v === 'cancelled';
+  return (
+    v === 'finished' ||
+    v === 'declined_all' ||
+    v === 'no_answer' ||
+    v === 'cancelled' ||
+    v === 'alone'
+  );
+}
+
+/**
+ * Words for why a call or room ended, for the screen the last person sees
+ * (`call:finished` `reason`, `useCallRoom().endReason`): `alone` →
+ * "Ended: everyone else left" (B007). `null` for a plain end, where the
+ * app says nothing special.
+ */
+export function callEndReasonText(reason: string | null | undefined): string | null {
+  switch (reason) {
+    case 'alone':
+      return 'Ended: everyone else left';
+    case 'no_answer':
+      return 'No answer';
+    case 'declined_all':
+      return 'Declined';
+    case 'busy_all':
+      return 'Busy';
+    case 'cancelled':
+      return 'Cancelled';
+    default:
+      return null;
+  }
 }
 
 /**

@@ -139,6 +139,13 @@ export interface UseCallRoom {
    */
   alone: boolean;
   /**
+   * Why the server ended the call you are in (`call:finished` `reason`),
+   * or null while it runs: `alone` when you were left alone for the
+   * install's `alone_timeout_s` (B007) — say "Ended: everyone else left"
+   * (`callEndReasonText`). Cleared by the next `join()`.
+   */
+  endReason: string | null;
+  /**
    * The last failure. A failed `join()` stays until the next attempt; a
    * problem during the call (`CallRoom.onError`: a device switch, screen
    * sharing, remote audio…) clears by itself after `ROOM_ERROR_MS`.
@@ -202,6 +209,9 @@ export function useCallRoom(conversationId: string | null, opts: UseCallRoomOpti
   const [canShareScreen, setCanShare] = useState(false);
   const [facingMode, setFacing] = useState<CameraFacing>(opts.facing ?? 'user');
   const [alone, setAlone] = useState(false);
+  const [endReason, setEndReason] = useState<string | null>(null);
+  const statusRef = useRef<CallRoomStatus>('idle');
+  statusRef.current = status;
   const [devices, setDevices] = useState<Record<CallDeviceKind, CallDevice[]>>({
     videoinput: [],
     audioinput: [],
@@ -379,10 +389,22 @@ export function useCallRoom(conversationId: string | null, opts: UseCallRoomOpti
     };
   }, [room, sync, refreshDevices]);
 
+  // The server ending the call we are in (B007: `alone`), with its reason.
+  useEffect(() => {
+    setEndReason(null);
+    if (!conversationId) return;
+    return poolse.realtime.conversation(conversationId).onCallFinished((evt) => {
+      const s = statusRef.current;
+      if (s !== 'connected' && s !== 'connecting') return;
+      setEndReason(evt?.reason ?? 'finished');
+    });
+  }, [poolse, conversationId]);
+
   const join = useCallback(async (): Promise<boolean> => {
     const target = room;
     if (!target) return false;
     setError(null);
+    setEndReason(null);
 
     try {
       const connected = await target.join();
@@ -532,6 +554,7 @@ export function useCallRoom(conversationId: string | null, opts: UseCallRoomOpti
     canShareScreen,
     facingMode,
     alone,
+    endReason,
     devices,
     activeDevices,
     refreshDevices: refresh,

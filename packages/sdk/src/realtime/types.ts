@@ -100,7 +100,11 @@ export interface CallFinishedEvent {
   ended_at?: string;
   duration_ms?: number;
   joined_user_ids?: Uuid[];
-  /** `finished` | `declined_all` | `busy_all` | `no_answer` | `cancelled`. */
+  /**
+   * `finished` | `declined_all` | `busy_all` | `no_answer` | `cancelled` |
+   * `alone` (B007: one person was left alone for the install's
+   * `alone_timeout_s`; word it with `callEndReasonText`).
+   */
   reason?: string;
   /** Present on the `user:<id>` copy (`UserChannel.onCallFinished`). */
   conversation_id?: Uuid;
