@@ -221,6 +221,23 @@ describe('message-state helpers', () => {
     });
   });
 
+  it('thread_following: thread:updated sets it, an edit (message:updated) keeps it', () => {
+    const evt = {
+      message_id: 'm-1',
+      conversation_id: 'c-1',
+      reply_count: 1,
+      last_reply_at: '2026-01-03T00:00:00Z',
+      thread_participants: [],
+    };
+    const following = applyThreadUpdate(msg(), { ...evt, thread_following: true });
+    expect(following.thread_following).toBe(true);
+    // An older server's thread:updated leaves it alone.
+    expect(applyThreadUpdate(following, evt).thread_following).toBe(true);
+    expect(mergeMessage(following, msg({ body: 'edited' })).thread_following).toBe(true);
+    // A REST copy that carries it wins.
+    expect(mergeMessage(following, msg({ thread_following: false })).thread_following).toBe(false);
+  });
+
   it('markQuoteDeleted only touches quotes of that message', () => {
     const quoting = msg({
       id: 'm-2',

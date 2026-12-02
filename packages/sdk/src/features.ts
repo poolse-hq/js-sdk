@@ -64,7 +64,10 @@ export interface FeatureStatus {
   enabled: boolean;
   /** A sentence for people on why it isn't enabled; may be shown to members. Null when enabled. */
   reason?: string | null;
-  /** What an admin should do. Show to admins only. */
+  /**
+   * What an admin should do. The server fills it for workspace admins
+   * and owners only (`null` for everyone else, and when enabled).
+   */
   admin_action?: string | null;
   /** The services it needs (`speech`, `model`, `calls`, …). */
   requires?: string[];
@@ -72,6 +75,10 @@ export interface FeatureStatus {
   since?: string | null;
 }
 
+/**
+ * A building block (`speech`, `model`, `calls`, …). Members who aren't
+ * admins get only `state` and `reason`; the other fields are for admins.
+ */
 export interface ServiceStatus {
   state: FeatureState;
   reason?: string | null;

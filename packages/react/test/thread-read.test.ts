@@ -48,6 +48,14 @@ describe('thread badge (SDK-3)', () => {
     expect(withThreadReply(old, reply(), ME)).toBe(old);
   });
 
+  it('thread_following from the server wins, except a reply that mentions the user', () => {
+    const notFollowing = m({ sender_id: ME, thread_following: false });
+    expect(withThreadReply(notFollowing, reply(), ME)).toBe(notFollowing);
+    const mentioned = withThreadReply(notFollowing, reply({ mentions: [ME] }), ME);
+    expect(mentioned.thread_unread_count).toBe(1);
+    expect(mentioned.thread_following).toBe(true);
+  });
+
   it("a thread:read takes the server's unread_count when it carries one", () => {
     expect(withThreadRead(m({ thread_unread_count: 3 }), 1).thread_unread_count).toBe(1);
     expect(withThreadRead(m({ thread_unread_count: 3 })).thread_unread_count).toBe(0);

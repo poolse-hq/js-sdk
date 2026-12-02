@@ -27,6 +27,11 @@ export interface ThreadUpdatedEvent {
   reply_count: number;
   last_reply_at: string | null;
   thread_participants: ThreadParticipant[];
+  /**
+   * Whether the receiving user follows the thread, as of this reply
+   * (B021, per viewer). Absent on older servers: keep what you had.
+   */
+  thread_following?: boolean;
 }
 
 /**

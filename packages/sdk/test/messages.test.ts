@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { bodyJson, buildPoolse, jsonResponse, noContent, scriptedFetch } from './_helpers.js';
 
+// An older server's answer to `POST …/read` without `message_id`.
+const validationFailed = () =>
+  jsonResponse(
+    {
+      error: {
+        code: 'validation_failed',
+        message: '`message_id` is required.',
+        doc_url: '',
+        details: { message_id: ["can't be blank"] },
+      },
+    },
+    { status: 422 },
+  );
+
 const baseMsg = {
   id: 'm-1',
   tenant_id: 't-1',
@@ -86,34 +100,47 @@ describe('ConversationMessages', () => {
     expect(await bodyJson(fetchFn.calls[0]!)).toEqual({ message_id: 'm-5' });
   });
 
-  it('markAllRead marks the newest thread reply when it is newer than the newest post', async () => {
+  it('markAllRead → one POST …/read with {last_sequence, include_threads} on a newer server', async () => {
+    const fetchFn = scriptedFetch([noContent(), noContent()]);
+    const chat = buildPoolse(fetchFn);
+
+    await chat.conversations.one('c-1').messages.markAllRead({ lastSequence: 9 });
+    await chat.conversations.one('c-2').messages.markAllRead();
+
+    expect(fetchFn.calls).toHaveLength(2);
+    expect(fetchFn.calls[0]?.url).toBe('https://chat.test/v1/conversations/c-1/read');
+    expect(await bodyJson(fetchFn.calls[0]!)).toEqual({ last_sequence: 9, include_threads: true });
+    expect(await bodyJson(fetchFn.calls[1]!)).toEqual({
+      last_sequence: Number.MAX_SAFE_INTEGER,
+      include_threads: true,
+    });
+  });
+
+  it('markAllRead on an older server (422 without message_id) scans and remembers', async () => {
     const root = { ...baseMsg, id: 'p-1', sequence: 3, last_reply_at: '2026-01-02T00:00:00Z' };
     const fetchFn = scriptedFetch([
+      validationFailed(),
       jsonResponse({ data: [{ ...baseMsg, id: 'p-2', sequence: 4 }, root] }),
       jsonResponse({ data: [{ ...baseMsg, id: 'r-9', sequence: 9, thread_root_id: 'p-1' }] }),
       noContent(),
-    ]);
-    const chat = buildPoolse(fetchFn);
-
-    const id = await chat.conversations.one('c-1').messages.markAllRead({ lastSequence: 9 });
-
-    expect(id).toBe('r-9');
-    const replies = new URL(fetchFn.calls[1]!.url);
-    expect(replies.pathname).toBe('/v1/messages/p-1/replies');
-    expect(replies.searchParams.get('after')).toBe('4');
-    expect(await bodyJson(fetchFn.calls[2]!)).toEqual({ message_id: 'r-9' });
-  });
-
-  it('markAllRead with a top-level tail marks it without looking at replies', async () => {
-    const fetchFn = scriptedFetch([
+      // Second call: straight to the scan.
       jsonResponse({ data: [{ ...baseMsg, id: 'p-2', sequence: 4, last_reply_at: null }] }),
       noContent(),
     ]);
     const chat = buildPoolse(fetchFn);
-    expect(await chat.conversations.one('c-1').messages.markAllRead({ lastSequence: 4 })).toBe(
-      'p-2',
-    );
-    expect(fetchFn.calls).toHaveLength(2);
+    const messages = chat.conversations.one('c-1').messages;
+
+    await messages.markAllRead({ lastSequence: 9 });
+
+    const replies = new URL(fetchFn.calls[2]!.url);
+    expect(replies.pathname).toBe('/v1/messages/p-1/replies');
+    expect(replies.searchParams.get('after')).toBe('4');
+    expect(await bodyJson(fetchFn.calls[3]!)).toEqual({ message_id: 'r-9' });
+
+    await messages.markAllRead({ lastSequence: 4 });
+    expect(fetchFn.calls).toHaveLength(6);
+    expect(fetchFn.calls[4]?.method).toBe('GET');
+    expect(await bodyJson(fetchFn.calls[5]!)).toEqual({ message_id: 'p-2' });
   });
 
   it('markUnread → POST /v1/conversations/:id/unread with {message_id}, also on the handle', async () => {

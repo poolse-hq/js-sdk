@@ -46,17 +46,21 @@ export function withThreadRead(m: Message, unread?: number): Message {
 
 /**
  * Whether the user follows the root's thread (the server counts unread
- * replies only there). `thread_following` when the server sends it;
- * else the server's MS19 rules as far as the root shows them: an unread
+ * replies only there). The root's `thread_following` when the server
+ * sends it (REST, `message:new` of a root, `thread:updated`), except
+ * that a reply mentioning the user makes them follow it (the server
+ * counts it; `thread:updated` follows). On older servers, which omit
+ * it, the server's MS19 rules as far as the root shows them: an unread
  * count already, the user wrote the root or a recent reply, or was
  * mentioned in the root or in this reply.
  */
 export function followsThread(root: Message, reply: Message, meId: Uuid | null): boolean {
+  if (meId && reply.mentions?.includes(meId)) return true;
   if (typeof root.thread_following === 'boolean') return root.thread_following;
   if ((root.thread_unread_count ?? 0) > 0) return true;
   if (!meId) return false;
   if (root.sender_id === meId) return true;
-  if (root.mentions?.includes(meId) || reply.mentions?.includes(meId)) return true;
+  if (root.mentions?.includes(meId)) return true;
   return root.thread_participants?.some((p) => p.user_id === meId) ?? false;
 }
 
@@ -69,5 +73,10 @@ export function withThreadReply(root: Message, reply: Message, meId: Uuid | null
   if (typeof root.thread_unread_count !== 'number') return root;
   if (meId && reply.sender_id === meId) return root;
   if (!followsThread(root, reply, meId)) return root;
-  return { ...root, thread_unread_count: root.thread_unread_count + 1 };
+  return {
+    ...root,
+    thread_unread_count: root.thread_unread_count + 1,
+    // Followed through a mention in this reply.
+    ...(root.thread_following === false ? { thread_following: true } : {}),
+  };
 }

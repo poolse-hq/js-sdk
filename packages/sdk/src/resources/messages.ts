@@ -12,6 +12,7 @@ import type {
   Uuid,
 } from '../types.js';
 import { safeUuid } from '../uuid.js';
+import { ApiError } from '../errors.js';
 import type {
   AttachmentListOptions,
   AttachmentPage,
@@ -27,6 +28,13 @@ import type {
   ScheduledMessageUpdate,
   ThreadFollowState,
 } from '../messaging-plus.js';
+
+/**
+ * Per REST client: whether the server takes `POST …/read` with
+ * `{last_sequence, include_threads}` (B021). Unset until the first
+ * `markAllRead` finds out; `false` after an older server's 422.
+ */
+const readWithThreads = new WeakMap<RestClient, boolean>();
 
 /** Per-conversation message collection: send, list, mark-read. */
 export class ConversationMessages {
@@ -95,19 +103,55 @@ export class ConversationMessages {
 
   /**
    * Mark everything read, thread replies included: the conversation's
-   * unread count covers replies (a forum's comments, say), but `list()`
-   * returns top-level messages only, so marking its newest one leaves
-   * newer replies unread. This finds the newest reply in the most
-   * recently active thread among the newest 50 top-level messages and
-   * marks up to whichever is later. Pass the conversation's
-   * `last_sequence` when you have it, to skip the replies lookup when
-   * the newest message is top-level. Resolves with the id marked, or
-   * null for an empty conversation.
+   * unread count covers replies (a forum's comments, say), and every
+   * thread's own read marker (B021) should move with it.
+   *
+   * Newer servers (B021, 2026-12): one `POST …/read` with
+   * `{last_sequence, include_threads: true}` marks the conversation up
+   * to `lastSequence` (default: its newest message) and every thread
+   * rooted at or before it read; each moved thread marker sends
+   * `thread:read` (`unread_count: 0`) to the user's devices.
+   *
+   * Older servers require `message_id` and answer that request with
+   * `422 validation_failed`; the SDK then remembers (per client) that
+   * the server lacks it and falls back to a scan: the newest reply in
+   * the most recently active thread among the newest 50 top-level
+   * messages, or the newest top-level message, whichever is later
+   * (`list()` returns top-level messages only). Thread markers don't
+   * move there. Pass the conversation's `last_sequence` when you have
+   * it: it bounds the read and lets the fallback skip the replies
+   * lookup when the newest message is top-level.
    */
-  async markAllRead(
-    opts: { lastSequence?: number } = {},
+  async markAllRead(opts: { lastSequence?: number } = {}, signal?: AbortSignal): Promise<void> {
+    if (readWithThreads.get(this.client) !== false) {
+      try {
+        await this.client.request<void>({
+          method: 'POST',
+          path: `/v1/conversations/${this.conversationId}/read`,
+          body: {
+            last_sequence: opts.lastSequence ?? Number.MAX_SAFE_INTEGER,
+            include_threads: true,
+          },
+          ...(signal ? { signal } : {}),
+        });
+        readWithThreads.set(this.client, true);
+        return;
+      } catch (err) {
+        // Only a server that doesn't know `last_sequence` says this.
+        if (!(err instanceof ApiError && err.status === 422 && err.code === 'validation_failed')) {
+          throw err;
+        }
+        if (readWithThreads.get(this.client) === true) throw err;
+        readWithThreads.set(this.client, false);
+      }
+    }
+    await this.markAllReadByScan(opts, signal);
+  }
+
+  private async markAllReadByScan(
+    opts: { lastSequence?: number },
     signal?: AbortSignal,
-  ): Promise<Uuid | null> {
+  ): Promise<void> {
     const page = await this.list({ limit: 50 }, signal);
     const top = page.data[0] ?? null;
     let target: Message | null = top;
@@ -135,7 +179,6 @@ export class ConversationMessages {
       }
     }
     if (target) await this.markRead(target.id, signal);
-    return target?.id ?? null;
   }
 
   /**

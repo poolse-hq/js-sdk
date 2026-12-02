@@ -61,7 +61,8 @@ export interface UseUnreadQueue {
   skip: () => Conversation | null;
   /**
    * Mark one conversation read up to its latest message, thread replies
-   * included (a forum's comments): `messages.markAllRead`.
+   * included (a forum's comments): `messages.markAllRead`. On newer
+   * servers the conversation's threads are marked read with it.
    */
   markRead: (conversationId: Uuid) => Promise<void>;
   /** Offer skipped conversations again. */

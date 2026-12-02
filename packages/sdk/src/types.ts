@@ -226,7 +226,9 @@ export interface ConversationCreateRequest {
    * Direct conversations (B006): create (or find) the DM **and** send
    * this message in one step, so a DM exists only once something was
    * said. If the send is refused, a DM made by this request is removed
-   * again and the send's error is returned. Prefer
+   * again and the send's error is returned. Direct only: with
+   * `type: 'group'` the server answers `422 validation_failed`
+   * (`details.first_message`) and creates nothing. Prefer
    * `chat.conversations.createDirect(externalId, message)`.
    */
   first_message?: MessageCreateRequest;
