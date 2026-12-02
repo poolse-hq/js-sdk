@@ -197,6 +197,7 @@ export {
   type MessageComposerHandle,
   type MessageComposerProps,
 } from './MessageComposer.js';
+export { clipboardFiles } from './composerParts.js';
 export {
   DlpWarningDialog,
   FormattingToolbar,

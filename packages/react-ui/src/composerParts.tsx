@@ -198,7 +198,7 @@ export function useComposerAttachments(enabled: boolean, rules: AttachmentRules)
   const onPaste = useCallback(
     (e: ClipboardEvent<HTMLTextAreaElement>) => {
       if (!enabled) return;
-      const files = Array.from(e.clipboardData?.files ?? []);
+      const files = clipboardFiles(e.clipboardData);
       if (files.length === 0) return;
       e.preventDefault();
       addFiles(files);
@@ -225,6 +225,38 @@ export function useComposerAttachments(enabled: boolean, rules: AttachmentRules)
     /** For the file input's `accept`. */
     accept: rules.acceptFileTypes?.join(',') || undefined,
   };
+}
+
+/**
+ * The files on a paste (or drop): `files`, else the file items — WebKit
+ * (Safari, the macOS desktop app's web view) often hands a pasted
+ * screenshot only as an item. A pasted image without a real name
+ * ("image.png", or none) gets `Pasted image <time>.<ext>`.
+ */
+export function clipboardFiles(
+  data: Pick<DataTransfer, 'files' | 'items'> | null | undefined,
+  now: Date = new Date(),
+): File[] {
+  if (!data) return [];
+  let files = Array.from(data.files ?? []);
+  if (files.length === 0 && data.items) {
+    files = Array.from(data.items)
+      .filter((it) => it.kind === 'file')
+      .map((it) => it.getAsFile())
+      .filter((f): f is File => f !== null);
+  }
+  return files.map((f, i) => {
+    if (!f.type.startsWith('image/') || (f.name && !/^image\.\w+$/i.test(f.name))) return f;
+    const ext = f.type.slice('image/'.length).replace('jpeg', 'jpg').replace(/\+.*$/, '') || 'png';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}.${pad(now.getMinutes())}.${pad(now.getSeconds())}`;
+    const name = `Pasted image ${stamp}${files.length > 1 ? ` (${i + 1})` : ''}.${ext}`;
+    try {
+      return new File([f], name, { type: f.type, lastModified: f.lastModified });
+    } catch {
+      return f;
+    }
+  });
 }
 
 /** One readable line for a failed send. */

@@ -1,6 +1,11 @@
 import { fireEvent, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ConversationView, MessageComposer, type ChatLayout } from '../src/index.js';
+import {
+  ConversationView,
+  MessageComposer,
+  clipboardFiles,
+  type ChatLayout,
+} from '../src/index.js';
 import { msg, viewRoutes } from './_fixtures.js';
 import { renderWithProvider, routedFetch } from './_helpers.js';
 
@@ -38,6 +43,36 @@ describe('composer uploads', () => {
     expect(container.querySelector('.poolse-upload-chip__thumb')?.getAttribute('src')).toBe(
       'blob:thumb',
     );
+  });
+
+  it('a pasted screenshot that comes only as an item is queued, with a readable name (B008)', async () => {
+    const pending = vi.fn(
+      () => new Promise<Response>(() => undefined),
+    ) as unknown as typeof globalThis.fetch;
+    const { container } = renderWithProvider(<MessageComposer onSend={vi.fn()} />, pending);
+    const input = container.querySelector('textarea')!;
+    const shot = file('image.png', 'image/png');
+    fireEvent.paste(input, {
+      clipboardData: { files: [], items: [{ kind: 'file', getAsFile: () => shot }] },
+    });
+    await waitFor(() => expect(chips(container)).toHaveLength(1));
+    expect(chips(container)[0]?.textContent).toContain('Pasted image');
+  });
+
+  it('clipboardFiles keeps real names and skips text items', () => {
+    const doc = file('notes.pdf', 'application/pdf');
+    expect(clipboardFiles({ files: [doc] } as never)).toEqual([doc]);
+    expect(
+      clipboardFiles({
+        files: [],
+        items: [{ kind: 'string', getAsFile: () => null }],
+      } as never),
+    ).toEqual([]);
+    const [named] = clipboardFiles(
+      { files: [file('image.jpeg', 'image/jpeg')] } as never,
+      new Date(2026, 11, 2, 9, 5, 7),
+    );
+    expect(named?.name).toBe('Pasted image 2026-12-02 09.05.07.jpg');
   });
 
   it('a paste without files is plain text', () => {
