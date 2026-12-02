@@ -42,6 +42,17 @@ export interface ThreadViewProps {
    * stays read after a restart and on other devices. Default true.
    */
   markThreadRead?: boolean;
+  /**
+   * The header: a title (default "Thread"), or a node (`ForumPostView`
+   * puts the post's title and status there).
+   */
+  title?: ReactNode;
+  /** Shown at the top instead of the root message (a forum post's description). */
+  rootContent?: ReactNode;
+  /** The composer's placeholder. Default "Reply to thread…". */
+  placeholder?: string;
+  /** Shown while there are no replies. Default "No replies yet". */
+  emptyText?: string;
   onClose: () => void;
   conversationId: Uuid;
   rootMessage: Message;
@@ -117,6 +128,10 @@ const SHEET_HEIGHT_FRACTION = 0.88;
  */
 export function ThreadView({
   markThreadRead = true,
+  title = 'Thread',
+  rootContent,
+  placeholder = 'Reply to thread…',
+  emptyText = 'No replies yet',
   visible,
   onClose,
   conversationId,
@@ -161,6 +176,10 @@ export function ThreadView({
           follow={follow}
           alsoSendToChannel={alsoSendToChannel}
           markThreadRead={markThreadRead && visible}
+          title={title}
+          rootContent={rootContent}
+          placeholder={placeholder}
+          emptyText={emptyText}
           hooks={hooks}
         />
       </UploadProvider>
@@ -182,10 +201,18 @@ function ThreadSheet({
   follow,
   alsoSendToChannel,
   markThreadRead,
+  title,
+  rootContent,
+  placeholder,
+  emptyText,
   hooks,
 }: {
   hooks: ThreadHooks;
   markThreadRead: boolean;
+  title: ReactNode;
+  rootContent: ReactNode;
+  placeholder: string;
+  emptyText: string;
   onClose: () => void;
   conversationId: Uuid;
   rootMessage: Message;
@@ -355,11 +382,18 @@ function ThreadSheet({
             >
               <PoolseIcon name="close" size={18} color={theme.colors.text} />
             </Pressable>
-            <Text
-              style={[styles.title, { color: theme.colors.text, fontFamily: theme.fonts.display }]}
-            >
-              Thread
-            </Text>
+            {typeof title === 'string' ? (
+              <Text
+                style={[
+                  styles.title,
+                  { color: theme.colors.text, fontFamily: theme.fonts.display },
+                ]}
+              >
+                {title}
+              </Text>
+            ) : (
+              <View style={styles.titleNode}>{title}</View>
+            )}
             {follow && followState.following !== null ? (
               <Pressable
                 onPress={() => void followState.setFollowing(!followState.following)}
@@ -405,7 +439,7 @@ function ThreadSheet({
           keyboardVerticalOffset={gutter}
         >
           <View style={[styles.rootPreview, { backgroundColor: theme.colors.surfaceAlt }]}>
-            {rootRow}
+            {rootContent ?? rootRow}
           </View>
 
           <View style={styles.listWrap}>
@@ -416,8 +450,10 @@ function ThreadSheet({
               renderItem={renderReply}
               emptyState={
                 <EmptyState
-                  title="No replies yet"
-                  hint="Write a reply below to start the thread."
+                  title={emptyText}
+                  {...(emptyText === 'No replies yet'
+                    ? { hint: 'Write a reply below to start the thread.' }
+                    : {})}
                 />
               }
             />
@@ -462,7 +498,7 @@ function ThreadSheet({
               setAlsoToChannel(false);
               return undefined;
             }}
-            placeholder="Reply to thread…"
+            placeholder={placeholder}
             attachments
             onAttachPress={() => {
               setAttachError(null);
@@ -550,6 +586,10 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: '600',
+  },
+  titleNode: {
+    flex: 1,
+    minWidth: 0,
   },
   rootPreview: {
     paddingVertical: 8,

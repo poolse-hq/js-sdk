@@ -221,7 +221,7 @@ describe('lists', () => {
     expect(formatBytes(512)).toBe('512 B');
   });
 
-  it('ForumPostList shows reply counts and tags', () => {
+  it('ForumPostList shows comment counts and tags', () => {
     const { container } = render(
       <ForumPostList
         posts={[
@@ -236,7 +236,7 @@ describe('lists', () => {
         ]}
       />,
     );
-    expect(container.textContent).toContain('1 reply');
+    expect(container.textContent).toContain('1 comment');
     expect(container.textContent).toContain('ideas');
   });
 });

@@ -15,6 +15,19 @@ export {
 } from './errors.js';
 export type { HttpMethod, RequestOptions, RestClient } from './rest-client.js';
 
+// Forum posts (B024 / B027).
+export {
+  FORUM_POST_STATUSES,
+  applyForumPostEvent,
+  forumPostFromAppEvent,
+  forumPostTitle,
+  forumStatusLabel,
+  isForumPostResolved,
+  type ForumPostEvent,
+  type ForumPostRecord,
+  type ForumPostStatus,
+} from './forum.js';
+
 // Feature states (B003): what the server says works.
 export {
   featureState,

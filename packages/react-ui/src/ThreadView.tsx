@@ -84,10 +84,22 @@ export interface ThreadViewProps {
   composerHandle?: Ref<MessageComposerHandle>;
   /** Runs before every reply: return it (changed or not), or `false` to cancel. */
   beforeSend?: BeforeSend;
+  /** The header's title. Default "Thread" (`ForumPostView` puts the post's title here). */
+  title?: ReactNode;
+  /** Shown at the top instead of the root message's bubble (a forum post's description). */
+  rootContent?: ReactNode;
+  /** The composer's placeholder. Default "Reply in thread…". */
+  placeholder?: string;
+  /** Shown while there are no replies. Default "No replies yet". */
+  emptyText?: string;
 }
 
 export function ThreadView({
   markThreadRead = true,
+  title = 'Thread',
+  rootContent,
+  placeholder = 'Reply in thread…',
+  emptyText = 'No replies yet',
   conversationId,
   rootMessage,
   onClose,
@@ -266,7 +278,7 @@ export function ThreadView({
     >
       {/* Header */}
       <header className="poolse-thread__header">
-        <div className="poolse-thread__title">Thread</div>
+        <div className="poolse-thread__title">{title}</div>
         {follow && followState.following !== null && (
           <button
             type="button"
@@ -298,7 +310,7 @@ export function ThreadView({
 
       {/* Root message preview (always visible at top) */}
       <div className="poolse-thread__root">
-        <MessageBubble message={rootMessage} currentUserId={me?.id ?? null} />
+        {rootContent ?? <MessageBubble message={rootMessage} currentUserId={me?.id ?? null} />}
       </div>
 
       {/* Replies list */}
@@ -312,7 +324,10 @@ export function ThreadView({
         {loading && replies.length === 0 ? (
           <div className="poolse-conversation__empty">Loading replies…</div>
         ) : replies.length === 0 ? (
-          <EmptyState title="No replies yet" hint="Write a reply below to start the thread." />
+          <EmptyState
+            title={emptyText}
+            hint={emptyText === 'No replies yet' ? 'Write a reply below to start the thread.' : ''}
+          />
         ) : (
           // Same Fragment trick as ConversationView so MessageBubble
           // remains the direct flex child for align-self to work.
@@ -346,7 +361,7 @@ export function ThreadView({
           setAlsoToChannel(false);
           return undefined;
         }}
-        placeholder="Reply in thread…"
+        placeholder={placeholder}
         {...(maxFileSize !== undefined ? { maxFileSize } : {})}
         {...(acceptFileTypes ? { acceptFileTypes } : {})}
         {...composerProps}

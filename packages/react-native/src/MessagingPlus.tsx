@@ -11,6 +11,8 @@
 
 import {
   blockActionErrorMessage,
+  forumStatusLabel,
+  isForumPostResolved,
   formatClock,
   forwardErrorMessage,
   initialBlockValues,
@@ -26,6 +28,7 @@ import {
   type BlockActionRequest,
   type BlockValues,
   type CatchUp,
+  type ForumPostStatus,
   type Message,
   type Poll,
   type Uuid,
@@ -622,11 +625,19 @@ export function FilesList({
 
 export interface ForumPost {
   messageId: Uuid;
+  /** The post's title (`forumPostTitle(post)` for older posts without one). */
   title: string;
   authorName: string;
+  /** Comments: the post's thread replies. */
   replyCount: number;
   lastActivityAt: string;
   tags?: readonly { name: string; color?: string | null }[];
+  /** B024: open / in progress / done / closed. Done and closed strike the title through. */
+  status?: ForumPostStatus;
+  /** The start of the description, under the title. */
+  snippet?: string | null;
+  /** Who it is assigned to (a name, never an id). */
+  assigneeName?: string | null;
 }
 
 export interface ForumPostListProps {
@@ -637,43 +648,107 @@ export interface ForumPostListProps {
   loading?: boolean;
 }
 
+/** The colour of a status: open blue, in progress amber, done green, closed grey. */
+export function forumStatusColor(status: ForumPostStatus | null | undefined, theme: Theme): string {
+  switch (status) {
+    case 'in_progress':
+      return theme.colors.warning;
+    case 'done':
+      return theme.colors.success;
+    case 'closed':
+      return theme.colors.textSubtle;
+    default:
+      return theme.colors.info;
+  }
+}
+
+/** A post's status as a small coloured chip ("Open", "In progress", "Done", "Closed"). */
+export function ForumPostStatusChip({
+  status,
+  onPress,
+}: {
+  status: ForumPostStatus | null | undefined;
+  /** Makes it a button (e.g. to open a status picker). */
+  onPress?: () => void;
+}) {
+  const theme = useTheme();
+  const color = forumStatusColor(status, theme);
+  const chip = (
+    <Text style={[s.statusChip, { color, borderColor: color }]}>{forumStatusLabel(status)}</Text>
+  );
+  if (!onPress) return chip;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Status: ${forumStatusLabel(status)}. Change status`}
+      hitSlop={8}
+    >
+      {chip}
+    </Pressable>
+  );
+}
+
 export function ForumPostList({ posts, onOpen, hasMore, onLoadMore, loading }: ForumPostListProps) {
   const theme = useTheme();
   if (posts.length === 0)
     return <Empty theme={theme} text={loading ? 'Loading posts…' : 'No posts yet'} />;
   return (
     <View>
-      {posts.map((p) => (
-        <Pressable
-          key={p.messageId}
-          onPress={() => onOpen?.(p)}
-          accessibilityRole="button"
-          style={[s.listRow, s.column, { borderBottomColor: theme.colors.border }]}
-        >
-          <Text numberOfLines={2} style={[s.strong, { color: theme.colors.text }]}>
-            {p.title}
-          </Text>
-          {p.tags && p.tags.length > 0 ? (
-            <View style={s.row}>
-              {p.tags.map((t) => (
-                <Text
-                  key={t.name}
-                  style={[
-                    s.tag,
-                    { borderColor: t.color ?? theme.colors.border, color: theme.colors.textMuted },
-                  ]}
-                >
-                  {t.name}
-                </Text>
-              ))}
+      {posts.map((p) => {
+        const resolved = isForumPostResolved(p.status);
+        return (
+          <Pressable
+            key={p.messageId}
+            onPress={() => onOpen?.(p)}
+            accessibilityRole="button"
+            style={[s.listRow, s.column, { borderBottomColor: theme.colors.border }]}
+          >
+            <View style={s.forumHead}>
+              <Text
+                numberOfLines={2}
+                style={[
+                  s.strong,
+                  s.flex,
+                  { color: resolved ? theme.colors.textSubtle : theme.colors.text },
+                  resolved ? s.struck : null,
+                ]}
+              >
+                {p.title}
+              </Text>
+              {p.status ? <ForumPostStatusChip status={p.status} /> : null}
             </View>
-          ) : null}
-          <Text numberOfLines={1} style={[s.meta, { color: theme.colors.textSubtle }]}>
-            {p.authorName} · {p.replyCount} {p.replyCount === 1 ? 'reply' : 'replies'} ·{' '}
-            {relativeTime(p.lastActivityAt)}
-          </Text>
-        </Pressable>
-      ))}
+            {p.snippet ? (
+              <Text numberOfLines={1} style={{ color: theme.colors.textMuted }}>
+                {p.snippet}
+              </Text>
+            ) : null}
+            {p.tags && p.tags.length > 0 ? (
+              <View style={s.row}>
+                {p.tags.map((t) => (
+                  <Text
+                    key={t.name}
+                    style={[
+                      s.tag,
+                      {
+                        borderColor: t.color ?? theme.colors.border,
+                        color: theme.colors.textMuted,
+                      },
+                    ]}
+                  >
+                    {t.name}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
+            <Text numberOfLines={1} style={[s.meta, { color: theme.colors.textSubtle }]}>
+              {p.authorName}
+              {p.assigneeName ? ` · Assigned to ${p.assigneeName}` : ''} · {p.replyCount}{' '}
+              {p.replyCount === 1 ? 'comment' : 'comments'} · {relativeTime(p.lastActivityAt)}
+            </Text>
+          </Pressable>
+        );
+      })}
       {hasMore && onLoadMore ? (
         <Pressable onPress={onLoadMore} accessibilityRole="button" style={s.more}>
           <Text style={[s.link, { color: theme.colors.accentStrong }]}>Load more</Text>
@@ -1202,6 +1277,17 @@ function fileGlyph(f: Attachment): string {
 }
 
 const s = StyleSheet.create({
+  forumHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  struck: { textDecorationLine: 'line-through' },
+  statusChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 1,
+    borderWidth: 1,
+    borderRadius: 999,
+    fontSize: 11,
+    fontWeight: '600',
+    overflow: 'hidden',
+  },
   card: { gap: 6, maxWidth: 420 },
   strong: { fontWeight: '600' },
   meta: { fontSize: 12 },

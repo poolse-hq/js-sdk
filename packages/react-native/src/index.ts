@@ -287,6 +287,8 @@ export {
   CatchUpCard,
   FilesList,
   ForumPostList,
+  ForumPostStatusChip,
+  forumStatusColor,
   ForwardSheet,
   NoteCard,
   PinsList,
@@ -312,5 +314,6 @@ export {
   type VoiceMessagePlayerProps,
   type VoiceRecorderProps,
 } from './MessagingPlus.js';
+export { ForumPostTitle, ForumPostView, type ForumPostViewProps } from './ForumPostView.js';
 export { EmojiGlyph } from './EmojiGlyph.js';
 export { formatBytes, noteIdFromLink, stripMarkdown } from './internal/plus.js';

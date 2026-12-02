@@ -8199,6 +8199,77 @@ audio.poolse-player__media {
   color: var(--poolse-ink-2);
 }
 
+/* Forum posts (B024 / B027): title + status chip; done and closed are
+   struck through. One design with @poolse/react-native. */
+.poolse-forum__head,
+.poolse-forum__heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.poolse-forum__head .poolse-forum__title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.poolse-forum__heading-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.poolse-forum__post--resolved .poolse-forum__title,
+.poolse-forum__heading-title--resolved {
+  text-decoration: line-through;
+  color: var(--poolse-ink-3);
+}
+
+.poolse-forum__snippet {
+  color: var(--poolse-ink-2);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.poolse-forum__status {
+  --poolse-forum-status: var(--poolse-info);
+  flex: 0 0 auto;
+  padding: 1px 8px;
+  border: 1px solid color-mix(in oklab, var(--poolse-forum-status) 45%, transparent);
+  border-radius: var(--poolse-radius-pill);
+  background: color-mix(in oklab, var(--poolse-forum-status) 12%, transparent);
+  color: var(--poolse-forum-status);
+  font: 600 11px / 1.5 var(--poolse-font-body);
+  white-space: nowrap;
+}
+
+.poolse-forum__status--in_progress {
+  --poolse-forum-status: var(--poolse-warning);
+}
+
+.poolse-forum__status--done {
+  --poolse-forum-status: var(--poolse-success);
+}
+
+.poolse-forum__status--closed {
+  --poolse-forum-status: var(--poolse-ink-3);
+}
+
+.poolse-forum__status-select {
+  cursor: pointer;
+  appearance: auto;
+}
+
+.poolse-forum__body {
+  display: grid;
+  gap: 6px;
+}
+
 .poolse-forward {
   max-width: 440px;
   display: flex;

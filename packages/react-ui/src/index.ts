@@ -267,6 +267,7 @@ export {
   CatchUpCard,
   FilesList,
   ForumPostList,
+  ForumPostStatusChip,
   ForwardDialog,
   ForwardedLabel,
   NoteCard,
@@ -287,6 +288,7 @@ export {
   type PollCardProps,
   type TranslatedTextProps,
 } from './MessagingPlus.js';
+export { ForumPostTitle, ForumPostView, type ForumPostViewProps } from './ForumPostView.js';
 export {
   VideoMessagePlayer,
   VoiceMessagePlayer,

@@ -7,6 +7,8 @@
 
 import {
   blockActionErrorMessage,
+  forumStatusLabel,
+  isForumPostResolved,
   forwardErrorMessage,
   initialBlockValues,
   isPollClosed,
@@ -19,6 +21,7 @@ import {
   type BlockActionRequest,
   type BlockValues,
   type CatchUp,
+  type ForumPostStatus,
   type Message,
   type Poll,
   type Uuid,
@@ -600,12 +603,19 @@ export function FilesList({
 /** A post as the Workspace lists it (`GET /channels/:id/posts`), with names resolved by the app. */
 export interface ForumPost {
   messageId: Uuid;
-  /** The post's first line or snippet. */
+  /** The post's title (`forumPostTitle(post)` for older posts without one). */
   title: string;
   authorName: string;
+  /** Comments: the post's thread replies. */
   replyCount: number;
   lastActivityAt: string;
   tags?: readonly { name: string; color?: string | null }[];
+  /** B024: open / in progress / done / closed. Done and closed strike the title through. */
+  status?: ForumPostStatus;
+  /** The start of the description, under the title. */
+  snippet?: string | null;
+  /** Who it is assigned to (a name, never an id). */
+  assigneeName?: string | null;
 }
 
 export interface ForumPostListProps {
@@ -616,36 +626,69 @@ export interface ForumPostListProps {
   loading?: boolean;
 }
 
+/** A post's status as a small coloured chip ("Open", "In progress", "Done", "Closed"). */
+export function ForumPostStatusChip({
+  status,
+  className,
+}: {
+  status: ForumPostStatus | null | undefined;
+  className?: string;
+}) {
+  const s = status ?? 'open';
+  return (
+    <span
+      className={['poolse-forum__status', `poolse-forum__status--${s}`, className]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      {forumStatusLabel(s)}
+    </span>
+  );
+}
+
 export function ForumPostList({ posts, onOpen, hasMore, onLoadMore, loading }: ForumPostListProps) {
   if (loading && posts.length === 0) return <div className="poolse-plus-empty">Loading posts…</div>;
   if (posts.length === 0) return <div className="poolse-plus-empty">No posts yet</div>;
   return (
     <div className="poolse-forum">
       <ul aria-label="Posts">
-        {posts.map((p) => (
-          <li key={p.messageId}>
-            <button type="button" className="poolse-forum__post" onClick={() => onOpen?.(p)}>
-              <span className="poolse-forum__title">{p.title}</span>
-              {p.tags && p.tags.length > 0 && (
-                <span className="poolse-forum__tags">
-                  {p.tags.map((t) => (
-                    <span
-                      key={t.name}
-                      className="poolse-forum__tag"
-                      style={t.color ? { borderColor: t.color } : undefined}
-                    >
-                      {t.name}
-                    </span>
-                  ))}
+        {posts.map((p) => {
+          const resolved = isForumPostResolved(p.status);
+          return (
+            <li key={p.messageId}>
+              <button
+                type="button"
+                className={`poolse-forum__post${resolved ? ' poolse-forum__post--resolved' : ''}`}
+                onClick={() => onOpen?.(p)}
+              >
+                <span className="poolse-forum__head">
+                  <span className="poolse-forum__title">{p.title}</span>
+                  {p.status && <ForumPostStatusChip status={p.status} />}
                 </span>
-              )}
-              <span className="poolse-forum__meta">
-                {p.authorName} · {p.replyCount} {p.replyCount === 1 ? 'reply' : 'replies'} ·{' '}
-                {formatRelativeTime(p.lastActivityAt)}
-              </span>
-            </button>
-          </li>
-        ))}
+                {p.snippet && <span className="poolse-forum__snippet">{p.snippet}</span>}
+                {p.tags && p.tags.length > 0 && (
+                  <span className="poolse-forum__tags">
+                    {p.tags.map((t) => (
+                      <span
+                        key={t.name}
+                        className="poolse-forum__tag"
+                        style={t.color ? { borderColor: t.color } : undefined}
+                      >
+                        {t.name}
+                      </span>
+                    ))}
+                  </span>
+                )}
+                <span className="poolse-forum__meta">
+                  {p.authorName}
+                  {p.assigneeName ? ` · Assigned to ${p.assigneeName}` : ''} · {p.replyCount}{' '}
+                  {p.replyCount === 1 ? 'comment' : 'comments'} ·{' '}
+                  {formatRelativeTime(p.lastActivityAt)}
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
       {hasMore && onLoadMore && (
         <button
