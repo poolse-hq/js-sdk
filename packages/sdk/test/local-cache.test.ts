@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LocalCache } from '../src/local-cache.js';
 import { ScopedStorage, memoryStorage, type PoolseStorage } from '../src/storage.js';
-import { UsersResource } from '../src/resources/users.js';
+import { MISS_RETRY_MS, UsersResource } from '../src/resources/users.js';
 import type { Message } from '../src/types.js';
 
 const msg = (id: string, conversationId: string): Message =>
@@ -65,5 +65,72 @@ describe('UsersResource', () => {
     answers[0]!({ displayName: 'Ana Old' });
     await old;
     expect(users.peek('ana')).toEqual({ displayName: 'Ana New' });
+  });
+
+  it('retries a resolver miss later, so someone who just joined gets their name', async () => {
+    vi.useFakeTimers();
+    try {
+      let known = false;
+      const resolver = vi.fn(async () => (known ? { displayName: 'Nova' } : null));
+      const users = new UsersResource({ userResolver: resolver } as never);
+      const seen = vi.fn();
+      users.subscribe('nova', () => {
+        seen();
+        void users.get('nova');
+      });
+      expect(await users.get('nova')).toBeNull();
+      expect(users.peek('nova')).toBeNull();
+
+      await vi.advanceTimersByTimeAsync(MISS_RETRY_MS[0]);
+      expect(resolver).toHaveBeenCalledTimes(2);
+      expect(users.peek('nova')).toBeNull();
+
+      known = true;
+      await vi.advanceTimersByTimeAsync(MISS_RETRY_MS[1]);
+      expect(resolver).toHaveBeenCalledTimes(3);
+      expect(users.peek('nova')).toEqual({ displayName: 'Nova' });
+
+      await vi.advanceTimersByTimeAsync(MISS_RETRY_MS[2] * 2);
+      expect(resolver).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops retrying a miss after the last delay', async () => {
+    vi.useFakeTimers();
+    try {
+      const resolver = vi.fn(async () => null);
+      const users = new UsersResource({ userResolver: resolver } as never);
+      users.subscribe('ghost', () => void users.get('ghost'));
+      await users.get('ghost');
+      const total = MISS_RETRY_MS.reduce((a, b) => a + b, 0);
+      await vi.advanceTimersByTimeAsync(total * 3);
+      expect(resolver).toHaveBeenCalledTimes(1 + MISS_RETRY_MS.length);
+      expect(users.peek('ghost')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a thrown resolver error is retried like a miss', async () => {
+    vi.useFakeTimers();
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      let fail = true;
+      const resolver = vi.fn(async () => {
+        if (fail) throw new Error('directory not ready');
+        return { displayName: 'Ana' };
+      });
+      const users = new UsersResource({ userResolver: resolver } as never);
+      users.subscribe('ana', () => void users.get('ana'));
+      expect(await users.get('ana')).toBeNull();
+      fail = false;
+      await vi.advanceTimersByTimeAsync(MISS_RETRY_MS[0]);
+      expect(users.peek('ana')).toEqual({ displayName: 'Ana' });
+    } finally {
+      err.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });

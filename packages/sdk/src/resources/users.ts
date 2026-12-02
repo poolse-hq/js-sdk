@@ -14,7 +14,10 @@
 //
 // Negative results (resolver returned null, threw, or the customer
 // didn't configure a resolver at all) are cached too so we don't
-// retry on every mount. Customers who want to invalidate the cache
+// retry on every mount. A miss from the resolver is retried a few
+// times, later (MISS_RETRY_MS): someone who just joined is often looked
+// up before the host's directory knows them, and would otherwise show
+// as "Unknown user" until a restart. Customers who want to invalidate the cache
 // can call `chat.users.invalidate(externalId)` after their backend's
 // user data changes (or `invalidateAll()` after a sign-out / tenant
 // swap).
@@ -25,12 +28,17 @@ import type { PoolseUserProfile } from '../types.js';
 
 type Listener = () => void;
 
+/** When a resolver miss is asked again: 10 s, 30 s, then 2 min after it. */
+export const MISS_RETRY_MS = [10_000, 30_000, 120_000] as const;
+
 export class UsersResource {
   private readonly cache = new Map<string, PoolseUserProfile | null>();
   private readonly pending = new Map<string, Promise<PoolseUserProfile | null>>();
   private readonly listeners = new Map<string, Set<Listener>>();
   /** Users the server said are agents (AG1), by external id. Kept across `invalidate`. */
   private readonly agents = new Map<string, AgentInfo>();
+  /** Resolver misses: how many retries are spent, and the next one. */
+  private readonly misses = new Map<string, { tries: number; timer: ReturnType<typeof setTimeout> | null }>();
 
   constructor(private readonly config: ResolvedConfig) {}
 
@@ -72,6 +80,8 @@ export class UsersResource {
           if (!current()) return this.cache.get(externalId) ?? profile ?? null;
           this.cache.set(externalId, profile ?? null);
           this.pending.delete(externalId);
+          if (profile) this.forgetMiss(externalId);
+          else this.retryMiss(externalId);
           this.notify(externalId);
           return profile ?? null;
         },
@@ -84,6 +94,7 @@ export class UsersResource {
           if (!current()) return this.cache.get(externalId) ?? null;
           this.cache.set(externalId, null);
           this.pending.delete(externalId);
+          this.retryMiss(externalId);
           this.notify(externalId);
           return null;
         },
@@ -181,6 +192,7 @@ export class UsersResource {
 
   /** Drop a single cached entry — next `get` re-fetches via the resolver. */
   invalidate(externalId: string): void {
+    this.forgetMiss(externalId);
     this.cache.delete(externalId);
     this.pending.delete(externalId);
     this.notify(externalId);
@@ -192,11 +204,35 @@ export class UsersResource {
    * customer just renamed every user in bulk).
    */
   invalidateAll(): void {
+    for (const id of [...this.misses.keys()]) this.forgetMiss(id);
     this.cache.clear();
     this.pending.clear();
     for (const externalId of this.listeners.keys()) {
       this.notify(externalId);
     }
+  }
+
+  // A miss is asked again a few times, later; listeners (useUser) then
+  // look it up again. Retries stop after MISS_RETRY_MS runs out.
+  private retryMiss(externalId: string): void {
+    const miss = this.misses.get(externalId) ?? { tries: 0, timer: null };
+    if (miss.timer || miss.tries >= MISS_RETRY_MS.length) return;
+    const delay = MISS_RETRY_MS[miss.tries]!;
+    miss.tries += 1;
+    miss.timer = setTimeout(() => {
+      miss.timer = null;
+      if (this.cache.get(externalId) !== null) return;
+      this.cache.delete(externalId);
+      this.notify(externalId);
+    }, delay);
+    (miss.timer as { unref?: () => void }).unref?.();
+    this.misses.set(externalId, miss);
+  }
+
+  private forgetMiss(externalId: string): void {
+    const miss = this.misses.get(externalId);
+    if (miss?.timer) clearTimeout(miss.timer);
+    this.misses.delete(externalId);
   }
 
   private notify(externalId: string): void {

@@ -396,7 +396,7 @@ export {
   type ThreadFollowState,
   type AttachmentTranscriptStatus,
 } from './messaging-plus.js';
-export { UsersResource } from './resources/users.js';
+export { MISS_RETRY_MS, UsersResource } from './resources/users.js';
 export {
   BRIEF_RULE_MAX,
   BRIEF_RULES_MAX,

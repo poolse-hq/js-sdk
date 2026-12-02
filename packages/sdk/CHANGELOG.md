@@ -4,6 +4,16 @@ All notable changes to `@poolse/sdk` are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [semver](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+
+- `users`: a resolver miss (null or a thrown error) is no longer cached
+  until restart. It is looked up again after 10 s, 30 s and 2 min
+  (`MISS_RETRY_MS`), and `useUser` re-renders with the name once it is
+  found — someone who just joined is often asked for before the app's
+  directory knows them and used to stay "Unknown user". (B001)
+
 ## [3.11.0] - 2026-12-01
 
 ### Fixed
