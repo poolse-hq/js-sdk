@@ -325,7 +325,7 @@ export interface ConversationViewProps {
    * stay in the composer.
    */
   beforeSend?: BeforeSend;
-  /** The app's own entries in a message's long-press menu, listed before Edit / Delete. */
+  /** The app's own entries in a message's long-press menu, listed after the built-in ones (`danger` ones just above Delete). */
   extraActions?: (msg: Message) => readonly MessageExtraAction[];
   /**
    * Asked before a message is deleted; resolve `true` to delete. Defaults

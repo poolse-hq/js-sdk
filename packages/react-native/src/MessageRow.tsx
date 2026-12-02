@@ -114,7 +114,7 @@ export interface MessageRowProps {
    */
   onStartEdit?: () => void;
   onDelete?: () => void;
-  /** The app's own long-press menu entries for this message (before Edit / Delete). */
+  /** The app's own long-press menu entries for this message (after the built-in ones). */
   extraActions?: readonly MessageExtraAction[];
   onOpenThread?: () => void;
   onQuote?: () => void;
