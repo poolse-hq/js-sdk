@@ -4794,9 +4794,11 @@
   box-shadow: var(--poolse-shadow-md);
   font-family: var(--poolse-font-body);
   box-sizing: border-box;
+  overflow: hidden;
 }
 
 .poolse-emoji-picker__search {
+  flex-shrink: 0;
   width: 100%;
   box-sizing: border-box;
   padding: 7px 10px;
@@ -4814,13 +4816,31 @@
 
 .poolse-emoji-picker__tabs {
   display: flex;
+  flex-shrink: 0;
   gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  /* Many categories (workspace emoji, recent, nine sets) share the
+     width; if they still don't fit, the bar scrolls inside the picker
+     instead of spilling out of it (B023). */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
   border-bottom: 1px solid var(--poolse-border);
   padding-bottom: 4px;
 }
 
+.poolse-emoji-picker__tabs::-webkit-scrollbar {
+  display: none;
+}
+
 .poolse-emoji-picker__tab {
-  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  min-width: 22px;
+  padding: 0;
   height: 28px;
   border: 0;
   border-radius: var(--poolse-radius-sm);

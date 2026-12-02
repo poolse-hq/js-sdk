@@ -11,6 +11,7 @@ All notable changes to `@poolse/react-ui` are documented here. Format follows
 - `VoiceMessagePlayer`: play and pause are SVG icons (new `PoolseIcon` names `play` and `pause`) instead of the '▶' / '❚❚' text, which wrapped the two bars onto two lines on macOS. (B004)
 - `VoiceMessagePlayer` / `VideoMessagePlayer`: the transcript line follows `transcriptStateOf` — "Transcript failed" or "No transcript" instead of "Transcribing…" for ever. (B002)
 - Composer paste (`MessageComposer`, `MentionInput`): a pasted image that the browser hands only as a clipboard item (WebKit: Safari and the macOS desktop app's web view) is attached like a picked file; a pasted screenshot without a real name is called "Pasted image <date time>.png". New export `clipboardFiles(dataTransfer)` for apps with their own input. (B008)
+- `EmojiPicker`: the category bar stays inside the picker — tabs shrink to fit and the bar scrolls sideways if there are still too many (workspace emoji + recent + nine sets used to spill past its right edge). (B023)
 
 ## [3.11.0] - 2026-12-01
 
