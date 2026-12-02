@@ -222,6 +222,14 @@ export interface ConversationCreateRequest {
   member_external_ids?: string[];
   custom_data?: Record<string, unknown>;
   settings?: Record<string, unknown>;
+  /**
+   * Direct conversations (B006): create (or find) the DM **and** send
+   * this message in one step, so a DM exists only once something was
+   * said. If the send is refused, a DM made by this request is removed
+   * again and the send's error is returned. Prefer
+   * `chat.conversations.createDirect(externalId, message)`.
+   */
+  first_message?: MessageCreateRequest;
 }
 
 export interface ConversationUpdateRequest {

@@ -1,4 +1,6 @@
+import { ApiError } from '../errors.js';
 import type { RestClient } from '../rest-client.js';
+import { safeUuid } from '../uuid.js';
 import { ConversationMessages } from './messages.js';
 import type {
   Conversation,
@@ -9,6 +11,8 @@ import type {
   MemberRole,
   Membership,
   MembershipList,
+  Message,
+  MessageCreateRequest,
   OwnMembership,
   OwnMembershipUpdateRequest,
   Uuid,
@@ -238,6 +242,68 @@ export class ConversationsResource {
       body: attrs,
       ...(signal ? { signal } : {}),
     });
+  }
+
+  /**
+   * The caller's direct conversation with `externalId`, or `null` when
+   * there is none — nothing is created (B006). Open a DM view with this;
+   * on `null` show a local draft and create the DM on the first send with
+   * `createDirect`. `null` too on a server without this route (404).
+   */
+  async findDirect(externalId: string, signal?: AbortSignal): Promise<Conversation | null> {
+    try {
+      return await this.client.request<Conversation>({
+        method: 'GET',
+        path: `/v1/conversations/direct/${encodeURIComponent(externalId)}`,
+        ...(signal ? { signal } : {}),
+      });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
+    }
+  }
+
+  /**
+   * Create (or find — the server keeps one DM per pair) the direct
+   * conversation with `externalId`. With `firstMessage` the DM is made
+   * and the message sent in one request, so the other person never gets
+   * an empty chat; a refused send leaves no DM behind (B006). Without it
+   * (a call or a file share started from a draft) the DM is just created.
+   *
+   * On a server that predates `first_message` the message is sent right
+   * after the create instead.
+   *
+   * ```ts
+   * const dm = await chat.conversations.findDirect('ana');
+   * // …user types in a draft view, then:
+   * const { conversation, message } = await chat.conversations.createDirect('ana', { body: 'Hi!' });
+   * ```
+   */
+  async createDirect(
+    externalId: string,
+    firstMessage?: MessageCreateRequest,
+    signal?: AbortSignal,
+  ): Promise<{ conversation: Conversation; message: Message | null }> {
+    const first: MessageCreateRequest | undefined = firstMessage
+      ? firstMessage.id !== undefined
+        ? firstMessage
+        : { ...firstMessage, id: safeUuid() }
+      : undefined;
+    const res = await this.client.request<Conversation & { first_message?: Message | null }>({
+      method: 'POST',
+      path: '/v1/conversations',
+      body: {
+        type: 'direct',
+        member_external_ids: [externalId],
+        ...(first ? { first_message: first } : {}),
+      },
+      ...(signal ? { signal } : {}),
+    });
+    const { first_message: sent, ...conversation } = res;
+    if (!first) return { conversation, message: null };
+    if (sent) return { conversation, message: sent };
+    const message = await this.one(conversation.id).messages.send(first, signal);
+    return { conversation, message };
   }
 
   /** Returns a handle for further operations on a single conversation. */

@@ -74,6 +74,10 @@ export {
 } from './display-name.js';
 export { useAgent, useUser, type UseUserState } from './use-user.js';
 export { useAppEvent } from './use-app-event.js';
+export {
+  useDirectConversation,
+  type UseDirectConversationState,
+} from './use-direct-conversation.js';
 export { useFeatures, type UseFeaturesOptions, type UseFeaturesState } from './use-features.js';
 export {
   FORMAT_ACTIONS,
