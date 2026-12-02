@@ -371,6 +371,45 @@ class RuntimeTest {
   }
 
   @Test
+  fun `a probe answer from before someone came back never hangs up (SDK-2)`() {
+    val r = Rig()
+    r.runtime.onRing(ring("c1"))
+    r.runtime.answer()
+    r.http.lastCb!!(HttpResult.Ok(bundle("c1").copy(aloneTimeoutS = 180)))
+    r.runtime.onMediaConnected()
+    r.runtime.onRemoteCount(1)
+    r.runtime.onRemoteCount(0)
+    r.timers.fire("alone_probe")
+    r.http.lastReconnectCb!!(HttpResult.Ok(bundle("c1")))
+    r.timers.fire("alone_probe")
+    val inFlight = r.http.lastReconnectCb!!
+    r.runtime.onRemoteCount(1) // they're back while the server is asked
+    r.timers.now += 400_000L
+    inFlight(HttpResult.Ok(bundle("c1")))
+    assertNull(r.timers.scheduled["alone_probe"])
+    assertEquals(Phase.ACTIVE, r.runtime.currentState().phase)
+    assertFalse(r.http.log.contains("hangup:c1:ctl-c1"))
+  }
+
+  @Test
+  fun `the alone check rechecks the roster right before leaving and isn't restarted by a repeated 0`() {
+    val r = Rig()
+    r.activeCall()
+    r.runtime.onRemoteCount(1)
+    r.runtime.onRemoteCount(0)
+    r.timers.fire("alone_probe")
+    r.http.lastReconnectCb!!(HttpResult.Ok(bundle("c1")))
+    r.runtime.onRemoteCount(0) // a mute or speaker change: same stretch alone
+    assertEquals(9_000L, r.timers.scheduled["alone_probe"]?.first)
+    r.timers.fire("alone_probe")
+    val inFlight = r.http.lastReconnectCb!!
+    r.runtime.onRemoteCount(1)
+    inFlight(HttpResult.Timeout)
+    assertFalse(r.http.log.contains("hangup:c1:ctl-c1"))
+    assertEquals(Phase.ACTIVE, r.runtime.currentState().phase)
+  }
+
+  @Test
   fun `reconnect uses the control token and a refusal means we are out`() {
     val r = Rig()
     r.runtime.onRing(ring())

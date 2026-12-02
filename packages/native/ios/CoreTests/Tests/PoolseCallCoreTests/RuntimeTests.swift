@@ -473,6 +473,45 @@ final class RuntimeTests: XCTestCase {
     XCTAssertNil(r.timers.scheduled["alone_probe"])
   }
 
+  func testAProbeAnswerFromBeforeSomeoneCameBackNeverHangsUp() {
+    let r = Rig()
+    r.runtime.onRing(ring("c1"))
+    r.runtime.answer()
+    var b = bundle("c1")
+    b.aloneTimeoutS = 180
+    r.http.lastCb!(.ok(b))
+    r.runtime.onMediaConnected()
+    r.runtime.onRemoteCount(1)
+    r.runtime.onRemoteCount(0)
+    r.timers.fire("alone_probe")
+    r.http.lastReconnectCb!(.ok(bundle("c1")))
+    r.timers.fire("alone_probe")
+    let inFlight = r.http.lastReconnectCb!
+    r.runtime.onRemoteCount(1) // they're back while the server is asked
+    r.timers.now += 400_000
+    inFlight(.ok(bundle("c1")))
+    XCTAssertNil(r.timers.scheduled["alone_probe"])
+    XCTAssertEqual(r.runtime.currentState().phase, .active)
+    XCTAssertFalse(r.http.log.contains("hangup:c1:ctl-c1"))
+  }
+
+  func testTheAloneCheckRechecksTheRosterBeforeLeavingAndIsNotRestartedByARepeatedZero() {
+    let r = Rig()
+    r.activeCall()
+    r.runtime.onRemoteCount(1)
+    r.runtime.onRemoteCount(0)
+    r.timers.fire("alone_probe")
+    r.http.lastReconnectCb!(.ok(bundle("c1")))
+    r.runtime.onRemoteCount(0) // a mute or speaker change: same stretch alone
+    XCTAssertEqual(r.timers.scheduled["alone_probe"]?.0, 9_000)
+    r.timers.fire("alone_probe")
+    let inFlight = r.http.lastReconnectCb!
+    r.runtime.onRemoteCount(1)
+    inFlight(.timeout)
+    XCTAssertFalse(r.http.log.contains("hangup:c1:ctl-c1"))
+    XCTAssertEqual(r.runtime.currentState().phase, .active)
+  }
+
   func testALateProbeAnswerNeverEndsTheNextCall() {
     let r = Rig()
     r.activeCall()

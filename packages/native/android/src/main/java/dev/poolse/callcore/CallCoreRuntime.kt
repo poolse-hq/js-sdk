@@ -65,6 +65,15 @@ class CallCoreRuntime(
   private var remoteSeenFor: String? = null
   /** When this device was last left alone in the call (for the server's `alone_timeout_s`). */
   private var aloneSinceMs: Long = 0L
+  /** The media's last remote count ([onRemoteCount]); the alone probe leaves only while it is 0. */
+  private var remoteCount: Int = 0
+  /**
+   * Bumped when someone comes back and when a new stretch alone starts: a
+   * probe (or its `reconnect` answer) from before is stale and does nothing.
+   */
+  private var aloneProbe: Int = 0
+  /** This stretch alone is being checked: a repeated roster of 0 (a mute, a speaker change) doesn't restart it. */
+  private var aloneChecking = false
 
   /**
    * While [moveToRoom] connects: the room's bundle it came from, to go
@@ -301,6 +310,9 @@ class CallCoreRuntime(
     bundle = next
     // Who was in the last room says nothing about this one.
     remoteSeenFor = null
+    remoteCount = 0
+    aloneProbe++
+    aloneChecking = false
     timers.cancel(T_ALONE)
     media.join(next)
     sink.emit(state)
@@ -326,7 +338,11 @@ class CallCoreRuntime(
    */
   fun onRemoteCount(remotes: Int) = post {
     val callId = state.callId ?: return@post
+    remoteCount = remotes
     if (remotes > 0) {
+      // Any probe (or `reconnect` answer) in flight is stale now.
+      aloneProbe++
+      aloneChecking = false
       remoteSeenFor = callId
       timers.cancel(T_ALONE)
       return@post
@@ -334,6 +350,9 @@ class CallCoreRuntime(
     // In a breakout room the others are in the call's other rooms.
     if (state.phase != Phase.ACTIVE || callKind == "room" || remoteSeenFor != callId) return@post
     if (bundle?.breakoutRoomId != null) return@post
+    if (aloneChecking) return@post
+    aloneChecking = true
+    aloneProbe++
     aloneSinceMs = timers.nowMs()
     scheduleAloneProbe(callId, 0)
   }
@@ -341,16 +360,20 @@ class CallCoreRuntime(
   private fun scheduleAloneProbe(callId: String, attempt: Int, delayMs: Long? = null) {
     if (attempt >= ALONE_PROBES_MS.size) return
     val g = gen
+    val p = aloneProbe
     timers.schedule(T_ALONE, delayMs ?: ALONE_PROBES_MS[attempt]) {
-      post { if (g == gen && state.callId == callId) probeAlone(callId, attempt) }
+      post { if (g == gen && p == aloneProbe && state.callId == callId) probeAlone(callId, attempt) }
     }
   }
 
   private fun probeAlone(callId: String, attempt: Int) {
-    if (state.phase != Phase.ACTIVE) return
+    if (remoteCount > 0) return
+    // Media reconnecting: the next roster of 0 starts the check again.
+    if (state.phase != Phase.ACTIVE) { aloneChecking = false; return }
     val b = bundle ?: return
     if (b.breakoutRoomId != null) return
     val g = gen
+    val p = aloneProbe
     val last = attempt == ALONE_PROBES_MS.size - 1
     // The server's own limit (B007): past it, a call found over ended for
     // being alone.
@@ -360,7 +383,8 @@ class CallCoreRuntime(
     // in use (its token is still good), so it is dropped.
     http.reconnect(b) { res ->
       post {
-        if (g != gen || state.callId != callId) return@post
+        // Someone came back while the server was asked: this answer is stale.
+        if (g != gen || p != aloneProbe || state.callId != callId || remoteCount > 0) return@post
         when {
           res == HttpResult.Gone -> {
             val alone = serverEndsAt != null && timers.nowMs() >= serverEndsAt
@@ -382,7 +406,8 @@ class CallCoreRuntime(
   }
 
   private fun leaveAlone(callId: String) {
-    if (state.phase != Phase.ACTIVE) return
+    // Re-check right before hanging up: never leave a call someone is in.
+    if (state.phase != Phase.ACTIVE || remoteCount > 0) return
     val b = bundle ?: return
     http.hangup(b.callId, b.controlToken)
     dispatch(Event.CallFinished(callId, "finished"))

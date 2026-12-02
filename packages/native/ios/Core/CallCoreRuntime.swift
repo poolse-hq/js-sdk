@@ -72,6 +72,14 @@ public final class CallCoreRuntime {
   private var remoteSeenFor: String?
   /// When this device was last left alone in the call (for the server's `alone_timeout_s`).
   private var aloneSinceMs: Int64 = 0
+  /// The media's last remote count (`onRemoteCount`); the alone probe leaves only while it is 0.
+  private var remoteCount = 0
+  /// Bumped when someone comes back and when a new stretch alone starts: a
+  /// probe (or its `reconnect` answer) from before is stale and does nothing.
+  private var aloneProbe = 0
+  /// This stretch alone is being checked: a repeated roster of 0 (a mute, a
+  /// speaker change) doesn't restart it.
+  private var aloneChecking = false
   /// While `moveToRoom` connects: the room's bundle it came from, to go
   /// back to if the new room cannot be joined.
   private var movingFrom: CallSessionBundle?
@@ -270,6 +278,9 @@ public final class CallCoreRuntime {
       bundle = next
       // Who was in the last room says nothing about this one.
       remoteSeenFor = nil
+      remoteCount = 0
+      aloneProbe += 1
+      aloneChecking = false
       timers.cancel(key: CallCoreRuntime.T_ALONE)
       media.join(bundle: next)
       sink.emit(state: state)
@@ -295,14 +306,20 @@ public final class CallCoreRuntime {
   public func onRemoteCount(_ remotes: Int) {
     post { [self] in
       guard let callId = state.callId else { return }
+      remoteCount = remotes
       if remotes > 0 {
+        // Any probe (or `reconnect` answer) in flight is stale now.
+        aloneProbe += 1
+        aloneChecking = false
         remoteSeenFor = callId
         timers.cancel(key: CallCoreRuntime.T_ALONE)
         return
       }
       // In a breakout room the others are in the call's other rooms.
       guard state.phase == .active, callKind != "room", remoteSeenFor == callId,
-            bundle?.breakoutRoomId == nil else { return }
+            bundle?.breakoutRoomId == nil, !aloneChecking else { return }
+      aloneChecking = true
+      aloneProbe += 1
       aloneSinceMs = timers.nowMs()
       scheduleAloneProbe(callId, attempt: 0)
     }
@@ -311,18 +328,23 @@ public final class CallCoreRuntime {
   private func scheduleAloneProbe(_ callId: String, attempt: Int, delayMs: Int64? = nil) {
     guard attempt < CallCoreRuntime.ALONE_PROBES_MS.count else { return }
     let g = gen
+    let p = aloneProbe
     timers.schedule(key: CallCoreRuntime.T_ALONE,
                     delayMs: delayMs ?? CallCoreRuntime.ALONE_PROBES_MS[attempt]) { [weak self] in
       self?.post { [weak self] in
-        guard let self = self, g == self.gen, self.state.callId == callId else { return }
+        guard let self = self, g == self.gen, p == self.aloneProbe, self.state.callId == callId else { return }
         self.probeAlone(callId, attempt: attempt)
       }
     }
   }
 
   private func probeAlone(_ callId: String, attempt: Int) {
-    guard state.phase == .active, let b = bundle, b.breakoutRoomId == nil else { return }
+    guard remoteCount == 0 else { return }
+    // Media reconnecting: the next roster of 0 starts the check again.
+    guard state.phase == .active else { aloneChecking = false; return }
+    guard let b = bundle, b.breakoutRoomId == nil else { return }
     let g = gen
+    let p = aloneProbe
     let last = attempt == CallCoreRuntime.ALONE_PROBES_MS.count - 1
     // The server's own limit (B007): past it, a call found over ended for
     // being alone.
@@ -332,7 +354,9 @@ public final class CallCoreRuntime {
     // in use (its token is still good), so it is dropped.
     http.reconnect(current: b) { [weak self] res in
       self?.post { [weak self] in
-        guard let self = self, g == self.gen, self.state.callId == callId else { return }
+        // Someone came back while the server was asked: this answer is stale.
+        guard let self = self, g == self.gen, p == self.aloneProbe, self.state.callId == callId,
+              self.remoteCount == 0 else { return }
         switch res {
         case .gone:
           let alone = serverEndsAt.map { self.timers.nowMs() >= $0 } ?? false
@@ -352,7 +376,8 @@ public final class CallCoreRuntime {
   }
 
   private func leaveAlone(_ callId: String) {
-    guard state.phase == .active, let b = bundle else { return }
+    // Re-check right before hanging up: never leave a call someone is in.
+    guard state.phase == .active, remoteCount == 0, let b = bundle else { return }
     http.hangup(callId: b.callId, controlToken: b.controlToken)
     dispatch(.callFinished(callId: callId, reason: "finished"))
   }

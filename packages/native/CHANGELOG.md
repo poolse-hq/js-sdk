@@ -9,6 +9,10 @@ Formerly `@poolse/react-native-calls` (0.x).
 - Android: tapping a chat notification passes `messageId` and `threadRootId` (from the push's `message_id` / `thread_root_id`) on the `open` `CallAction`, so the app can open the thread at the reply. (B013)
 - End reason `alone` (B007): a call the server ends for being left alone reads `reason: 'alone'` in the snapshot (Kotlin and Swift cores, a reason-less finish is corrected by a later one with `alone`). The core's own alone check follows the bundle's `alone_timeout_s`: it waits for the server's end (+5 s fallback; `0` = never leaves by itself) and reads a call found over after that as `alone`; without it, as before (leave after ~12 s).
 
+### Fixed
+
+- The core's alone check never hangs up a call someone is back in: it rechecks the remote count right before leaving, and a server answer (`reconnect`) or probe timer from before the other person returned is ignored. A repeated roster of nobody (a mute, a route change) no longer restarts the check. Kotlin and Swift.
+
 ## [3.11.0] - 2026-12-01
 
 ### Fixed
