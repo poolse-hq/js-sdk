@@ -10,6 +10,10 @@ All notable changes to `@poolse/react` are documented here. Format follows
 
 - `useMessages` and `useThread` apply `attachment:processed`: a voice or video message's transcript (or its failure), summary and thumbnail show up without a reload. (B002)
 
+### Added
+
+- `useFeatures({ load, initial? })` → `{ catalogue, loading, error, isEnabled(key, fallback?), stateOf(key), refresh }`: the workspace's feature states (B003), replaced live on `workspace:updated` `{kind: "features"}` and reloaded after a reconnect. `load` is the app's Workspace call (`GET /workspace/v1/features`).
+
 ## [3.11.0] - 2026-12-01
 
 ### Added

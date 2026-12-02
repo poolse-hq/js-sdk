@@ -74,6 +74,7 @@ export {
 } from './display-name.js';
 export { useAgent, useUser, type UseUserState } from './use-user.js';
 export { useAppEvent } from './use-app-event.js';
+export { useFeatures, type UseFeaturesOptions, type UseFeaturesState } from './use-features.js';
 export {
   FORMAT_ACTIONS,
   MESSAGE_PLAYBACK_RATES,

@@ -15,6 +15,21 @@ export {
 } from './errors.js';
 export type { HttpMethod, RequestOptions, RestClient } from './rest-client.js';
 
+// Feature states (B003): what the server says works.
+export {
+  featureState,
+  featureStateLabel,
+  featuresFromAppEvent,
+  isFeatureEnabled,
+  type FeatureCatalogue,
+  type FeatureCategory,
+  type FeatureChecklistItem,
+  type FeatureKey,
+  type FeatureState,
+  type FeatureStatus,
+  type ServiceStatus,
+} from './features.js';
+
 // Re-export the resource classes so callers can use them in type
 // signatures (e.g. dependency injection). They aren't normally
 // instantiated directly — go through `new Poolse(config)` instead.
