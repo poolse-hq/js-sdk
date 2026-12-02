@@ -8,6 +8,7 @@ All notable changes to `@poolse/react` are documented here. Format follows
 
 ### Fixed
 
+- `useUnreadQueue().markRead` (and `next()`) marks thread replies read too (`messages.markAllRead`): a forum whose comments are newer than any post stayed unread.
 - `useMessages` and `useThread` apply `attachment:processed`: a voice or video message's transcript (or its failure), summary and thumbnail show up without a reload. (B002)
 
 ### Added

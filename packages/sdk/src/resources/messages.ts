@@ -94,6 +94,51 @@ export class ConversationMessages {
   }
 
   /**
+   * Mark everything read, thread replies included: the conversation's
+   * unread count covers replies (a forum's comments, say), but `list()`
+   * returns top-level messages only, so marking its newest one leaves
+   * newer replies unread. This finds the newest reply in the most
+   * recently active thread among the newest 50 top-level messages and
+   * marks up to whichever is later. Pass the conversation's
+   * `last_sequence` when you have it, to skip the replies lookup when
+   * the newest message is top-level. Resolves with the id marked, or
+   * null for an empty conversation.
+   */
+  async markAllRead(
+    opts: { lastSequence?: number } = {},
+    signal?: AbortSignal,
+  ): Promise<Uuid | null> {
+    const page = await this.list({ limit: 50 }, signal);
+    const top = page.data[0] ?? null;
+    let target: Message | null = top;
+    const at = (iso: string | null | undefined) => (iso ? Date.parse(iso) || 0 : 0);
+    let root: Message | null = null;
+    for (const m of page.data) {
+      if (m.last_reply_at && (!root || at(m.last_reply_at) > at(root.last_reply_at))) root = m;
+    }
+    const topSeq = top?.sequence ?? 0;
+    const tailIsReply =
+      opts.lastSequence !== undefined
+        ? opts.lastSequence > topSeq
+        : !!root && at(root.last_reply_at) >= at(top?.inserted_at);
+    if (root && tailIsReply) {
+      const thread = new MessageHandle(this.client, root.id);
+      let after = topSeq;
+      // Replies come oldest first; page to the newest (bounded).
+      for (let i = 0; i < 10; i++) {
+        const replies = await thread.replies({ after, limit: 100 }, signal);
+        const last = replies.data[replies.data.length - 1];
+        if (!last) break;
+        target = last;
+        after = last.sequence;
+        if (replies.data.length < 100) break;
+      }
+    }
+    if (target) await this.markRead(target.id, signal);
+    return target?.id ?? null;
+  }
+
+  /**
    * `POST …/scheduled-messages` (MS1): send `body` at `send_at`. Text
    * only; checked now as a send would be (word filter, DLP — 422
    * `dlp_warning` / `dlp_blocked`). 422 `too_many_scheduled` over 100.

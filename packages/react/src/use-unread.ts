@@ -2,7 +2,7 @@
 // catch-up queue of unread conversations.
 
 import type { Conversation, Poolse, UnreadTotals, Uuid } from '@poolse/sdk';
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useOptionalPoolse, usePoolse } from './provider.js';
 import { useConversations } from './use-conversations.js';
 
@@ -59,7 +59,10 @@ export interface UseUnreadQueue {
   next: () => Conversation | null;
   /** Move to the next one without marking `current` read; it's not offered again until `reset()`. */
   skip: () => Conversation | null;
-  /** Mark one conversation read up to its latest message. */
+  /**
+   * Mark one conversation read up to its latest message, thread replies
+   * included (a forum's comments): `messages.markAllRead`.
+   */
   markRead: (conversationId: Uuid) => Promise<void>;
   /** Offer skipped conversations again. */
   reset: () => void;
@@ -79,6 +82,8 @@ export interface UseUnreadQueue {
 export function useUnreadQueue(opts: UseUnreadQueueOptions = {}): UseUnreadQueue {
   const chat = usePoolse();
   const { conversations, markConversationRead } = useConversations();
+  const conversationsRef = useRef(conversations);
+  conversationsRef.current = conversations;
   const { mentionsFirst = false, filter } = opts;
   const [skipped, setSkipped] = useState<ReadonlySet<Uuid>>(() => new Set());
   const [currentId, setCurrentId] = useState<Uuid | null>(null);
@@ -99,10 +104,13 @@ export function useUnreadQueue(opts: UseUnreadQueueOptions = {}): UseUnreadQueue
 
   const markRead = useCallback(
     async (conversationId: Uuid) => {
+      const lastSequence = conversationsRef.current.find(
+        (c) => c.id === conversationId,
+      )?.last_sequence;
       markConversationRead(conversationId);
-      const page = await chat.conversations.one(conversationId).messages.list({ limit: 1 });
-      const latest = page.data[0];
-      if (latest) await chat.conversations.one(conversationId).messages.markRead(latest.id);
+      await chat.conversations
+        .one(conversationId)
+        .messages.markAllRead(typeof lastSequence === 'number' ? { lastSequence } : {});
     },
     [chat, markConversationRead],
   );

@@ -8,6 +8,7 @@ All notable changes to `@poolse/sdk` are documented here. Format follows
 
 ### Fixed
 
+- `chat.conversations.one(id).messages.markAllRead({ lastSequence? })` → the id marked: marks a conversation read up to its newest message _including thread replies_ (a forum's comments), which `list()` leaves out — marking its newest top-level message left newer replies unread. `lastSequence` (the conversation's `last_sequence`) skips the replies lookup when the tail is top-level.
 - `users`: a resolver miss (null or a thrown error) is no longer cached
   until restart. It is looked up again after 10 s, 30 s and 2 min
   (`MISS_RETRY_MS`), and `useUser` re-renders with the name once it is
