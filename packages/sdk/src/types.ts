@@ -360,6 +360,13 @@ export interface Message {
    */
   thread_unread_count?: number;
   /**
+   * Thread roots: the caller follows this thread (MS19: wrote or was
+   * mentioned in it, or followed it; an unfollow wins). The React hooks
+   * count a live reply as unread only in followed threads. Absent on
+   * servers that don't send it; then the hooks infer it from the root.
+   */
+  thread_following?: boolean;
+  /**
    * Quote reply (WhatsApp-style): id of the message being quoted.
    * Independent of `reply_to_id` (which drives thread promotion).
    * Quoted replies stay in the main feed, NOT in a thread side-pane.

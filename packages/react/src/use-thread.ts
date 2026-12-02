@@ -258,14 +258,20 @@ export function useThread(
 
   const markRead = useCallback(
     async (messageId?: Uuid) => {
+      let unread: number | undefined;
       try {
-        await chat.messages.one(rootMessageId).markThreadRead(messageId);
+        const read = await chat.messages.one(rootMessageId).markThreadRead(messageId);
+        unread = typeof read?.unread_count === 'number' ? read.unread_count : undefined;
       } catch (err) {
         // An older server without thread read state: nothing to keep.
         if (err instanceof ApiError && (err.status === 404 || err.status === 405)) return;
         throw err;
       }
-      emitThreadRead(chat, { root_id: rootMessageId, conversation_id: conversationId });
+      emitThreadRead(chat, {
+        root_id: rootMessageId,
+        conversation_id: conversationId,
+        ...(unread !== undefined ? { unread_count: unread } : {}),
+      });
     },
     [chat, conversationId, rootMessageId],
   );

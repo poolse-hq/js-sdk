@@ -5,15 +5,13 @@
 
 import type { Message, Poolse, ThreadReadEvent, Uuid } from '@poolse/sdk';
 
-type Listener = (evt: Pick<ThreadReadEvent, 'root_id' | 'conversation_id'>) => void;
+type ThreadReadSignal = Pick<ThreadReadEvent, 'root_id' | 'conversation_id' | 'unread_count'>;
+type Listener = (evt: ThreadReadSignal) => void;
 
 const buses = new WeakMap<Poolse, Set<Listener>>();
 
 /** Tell this client's lists that a thread was read. */
-export function emitThreadRead(
-  chat: Poolse,
-  evt: Pick<ThreadReadEvent, 'root_id' | 'conversation_id'>,
-): void {
+export function emitThreadRead(chat: Poolse, evt: ThreadReadSignal): void {
   for (const fn of buses.get(chat) ?? []) fn(evt);
 }
 
@@ -35,18 +33,41 @@ export function onThreadRead(chat: Poolse, meId: Uuid | null, fn: Listener): () 
   };
 }
 
-/** The root with its thread read (unread 0); the same message when nothing changes. */
-export function withThreadRead(m: Message): Message {
-  return m.thread_unread_count ? { ...m, thread_unread_count: 0 } : m;
+/**
+ * The root with its thread read: the count the server reports after the
+ * read (`unread_count`, a read up to an older reply on another device
+ * leaves the newer ones), else 0. The same message when nothing changes.
+ */
+export function withThreadRead(m: Message, unread?: number): Message {
+  const next = typeof unread === 'number' && unread >= 0 ? unread : 0;
+  if (typeof m.thread_unread_count !== 'number') return m;
+  return m.thread_unread_count === next ? m : { ...m, thread_unread_count: next };
+}
+
+/**
+ * Whether the user follows the root's thread (the server counts unread
+ * replies only there). `thread_following` when the server sends it;
+ * else the server's MS19 rules as far as the root shows them: an unread
+ * count already, the user wrote the root or a recent reply, or was
+ * mentioned in the root or in this reply.
+ */
+export function followsThread(root: Message, reply: Message, meId: Uuid | null): boolean {
+  if (typeof root.thread_following === 'boolean') return root.thread_following;
+  if ((root.thread_unread_count ?? 0) > 0) return true;
+  if (!meId) return false;
+  if (root.sender_id === meId) return true;
+  if (root.mentions?.includes(meId) || reply.mentions?.includes(meId)) return true;
+  return root.thread_participants?.some((p) => p.user_id === meId) ?? false;
 }
 
 /**
  * A reply landed: one more unread in its root's thread, when the root
- * counts them (a followed thread on a newer server) and the reply isn't
- * the user's own.
+ * counts them (a newer server), the user follows the thread and the
+ * reply isn't the user's own.
  */
 export function withThreadReply(root: Message, reply: Message, meId: Uuid | null): Message {
   if (typeof root.thread_unread_count !== 'number') return root;
   if (meId && reply.sender_id === meId) return root;
+  if (!followsThread(root, reply, meId)) return root;
   return { ...root, thread_unread_count: root.thread_unread_count + 1 };
 }

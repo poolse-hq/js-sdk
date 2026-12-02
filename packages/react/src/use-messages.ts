@@ -362,7 +362,9 @@ export function useMessages(conversationId: string): UseMessagesState {
     () =>
       onThreadRead(chat, meId, (evt) => {
         if (evt.conversation_id && evt.conversation_id !== conversationId) return;
-        setMessages((prev) => patchById(prev, evt.root_id, withThreadRead));
+        setMessages((prev) =>
+          patchById(prev, evt.root_id, (m) => withThreadRead(m, evt.unread_count)),
+        );
       }),
     [chat, conversationId, meId],
   );

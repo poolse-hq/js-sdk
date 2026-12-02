@@ -248,6 +248,8 @@ export interface ThreadReadEvent {
   conversation_id: Uuid;
   last_read_message_id: Uuid | null;
   last_read_at: string | null;
+  /** Replies still unread after this read (newer servers): a read up to an older reply leaves the newer ones. */
+  unread_count?: number;
 }
 
 export interface ConversationReadEvent {
