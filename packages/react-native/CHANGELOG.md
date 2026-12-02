@@ -6,6 +6,16 @@ versions follow [semver](https://semver.org).
 
 ## [Unreleased]
 
+### Changed
+
+- `MessageActions` (the long-press sheet) is ordered like desktop (B026):
+  quick reactions and "+" on top; Reply, Reply in thread, Copy, Edit, Pin,
+  Forward; then Translate, Mark unread, Remove preview and your
+  `extraActions`; then `danger` extra actions and Delete last, groups split
+  by dividers. Quote-reply is labelled "Reply" ("Quote reply" only when
+  `onReply` is given too) and "Copy text" is "Copy", as on desktop. Same
+  props.
+
 ### Fixed
 
 - `VoiceMessagePlayer`: play and pause are `PoolseIcon` icons (new names `play`, `pause`) instead of text glyphs (B004); the transcript line follows `transcriptStateOf` (failed / unavailable, never "Transcribing…" for ever) (B002).

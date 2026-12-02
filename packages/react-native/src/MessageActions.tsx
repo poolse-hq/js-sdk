@@ -2,6 +2,7 @@ import { QUICK_REACTIONS } from '@poolse/react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PoolseIcon, type IconName } from './primitives/PoolseIcon.js';
+import { messageActionGroups } from './internal/messageActionGroups.js';
 import { EDGE_TO_EDGE_MODAL } from './internal/edgeToEdge.js';
 import { useSafeInsets } from './internal/safeArea.js';
 import { useTheme } from './theme/PoolseTheme.js';
@@ -28,8 +29,11 @@ export interface MessageActionsProps {
    */
   emojis?: readonly string[];
   onPickReaction?: (emoji: string) => void;
+  /** "Reply" — your own reply handler. */
   onReply?: () => void;
+  /** "Reply in thread". */
   onReplyInThread?: () => void;
+  /** Quote-reply: labelled "Reply" as on desktop ("Quote reply" when `onReply` is given too). */
   onQuote?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
@@ -56,15 +60,20 @@ export interface MessageActionsProps {
   /** Translate (MS21), or back to the original when `translated`. */
   onTranslate?: () => void;
   translated?: boolean;
-  /** The app's own actions, listed before Edit / Delete. */
+  /**
+   * The app's own actions, listed after the built-in ones; `danger` ones
+   * go to the destructive group at the bottom, before Delete.
+   */
   extraActions?: readonly MessageExtraAction[];
 }
 
 /**
- * Long-press action menu — modal bottom sheet. Renders a row of
- * quick-react emojis at the top (one tap reacts + closes) plus the
- * action items below. Matches WhatsApp / iMessage's "long-press
- * shows everything inline" pattern.
+ * Long-press action menu — modal bottom sheet, organised like the
+ * desktop menu: quick-react emojis on top (one tap reacts + closes, "+"
+ * opens the full picker), then Reply / Reply in thread / Copy / Edit /
+ * Pin / Forward, then the rest (Translate, Mark unread, Remove preview,
+ * the app's own actions), then Delete last — groups split by dividers.
+ * Only the actions whose handlers are given show.
  */
 export function MessageActions({
   visible,
@@ -91,43 +100,24 @@ export function MessageActions({
 }: MessageActionsProps) {
   const theme = useTheme();
   const insets = useSafeInsets();
-  const items: Array<{ label: string; icon: IconName; onPress: () => void; danger?: boolean }> = [];
-  if (onReply) items.push({ label: 'Reply', icon: 'reply', onPress: onReply });
-  if (onQuote) items.push({ label: 'Quote reply', icon: 'reply', onPress: onQuote });
-  if (onReplyInThread)
-    items.push({ label: 'Reply in thread', icon: 'messages', onPress: onReplyInThread });
-  if (onCopy) items.push({ label: 'Copy text', icon: 'copy', onPress: onCopy });
-  if (onForward) items.push({ label: 'Forward', icon: 'send', onPress: onForward });
-  if (onTogglePin)
-    items.push({ label: pinned ? 'Unpin' : 'Pin', icon: 'pin', onPress: onTogglePin });
-  if (onTranslate)
-    items.push({
-      label: translated ? 'Show original' : 'Translate',
-      icon: 'messages',
-      onPress: onTranslate,
-    });
-  if (!isSelf && onMarkUnread)
-    items.push({ label: 'Mark unread', icon: 'bell', onPress: onMarkUnread });
-  if (isSelf && onRemovePreview) {
-    for (const url of previewUrls) {
-      items.push({
-        label: previewUrls.length > 1 ? `Remove preview (${hostOf(url)})` : 'Remove preview',
-        icon: 'link',
-        onPress: () => onRemovePreview(url),
-      });
-    }
-  }
-  for (const a of extraActions) {
-    items.push({
-      label: a.label,
-      icon: a.icon ?? 'more-h',
-      onPress: a.onPress,
-      ...(a.danger ? { danger: true } : {}),
-    });
-  }
-  if (isSelf && onEdit) items.push({ label: 'Edit', icon: 'edit', onPress: onEdit });
-  if (isSelf && onDelete)
-    items.push({ label: 'Delete', icon: 'trash', onPress: onDelete, danger: true });
+  const groups = messageActionGroups({
+    isSelf,
+    onReply,
+    onQuote,
+    onReplyInThread,
+    onCopy,
+    onEdit,
+    onTogglePin,
+    pinned,
+    onForward,
+    onTranslate,
+    translated,
+    onMarkUnread,
+    onRemovePreview,
+    previewUrls,
+    extraActions,
+    onDelete,
+  });
 
   const showEmojiRow = !!onPickReaction && emojis.length > 0;
 
@@ -193,36 +183,46 @@ export function MessageActions({
             </View>
           ) : null}
 
-          {items.map((item, i) => (
-            // Labels can repeat (two previews from one site): key by position too.
-            <Pressable key={`${i}:${item.label}`} onPress={item.onPress} style={styles.item}>
-              <PoolseIcon
-                name={item.icon}
-                size={18}
-                color={item.danger ? theme.colors.danger : theme.colors.textMuted}
-              />
-              <Text
-                style={[
-                  styles.itemText,
-                  {
-                    color: item.danger ? theme.colors.danger : theme.colors.text,
-                    fontFamily: theme.fonts.body,
-                  },
-                ]}
-              >
-                {item.label}
-              </Text>
-            </Pressable>
+          {groups.map((group, g) => (
+            <View key={g}>
+              {g > 0 ? (
+                <View
+                  style={[styles.divider, { backgroundColor: theme.colors.border }]}
+                  accessible={false}
+                />
+              ) : null}
+              {group.map((item, i) => (
+                // Labels can repeat (two previews from one site): key by position too.
+                <Pressable
+                  key={`${i}:${item.label}`}
+                  onPress={item.onPress}
+                  style={styles.item}
+                  accessibilityRole="button"
+                >
+                  <PoolseIcon
+                    name={item.icon}
+                    size={18}
+                    color={item.danger ? theme.colors.danger : theme.colors.textMuted}
+                  />
+                  <Text
+                    style={[
+                      styles.itemText,
+                      {
+                        color: item.danger ? theme.colors.danger : theme.colors.text,
+                        fontFamily: theme.fonts.body,
+                      },
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
           ))}
         </Pressable>
       </Pressable>
     </Modal>
   );
-}
-
-function hostOf(url: string): string {
-  const m = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]+)/i.exec(url);
-  return (m?.[1] ?? url).replace(/^www\./, '');
 }
 
 const styles = StyleSheet.create({
@@ -268,6 +268,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 14,
     gap: 14,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 20,
+    marginVertical: 4,
   },
   itemText: {
     fontSize: 15,

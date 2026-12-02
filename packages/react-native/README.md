@@ -104,8 +104,12 @@ original.
   `clear`, `setSelection`, `addFiles`, and
   `beforeSend={async (draft) => draft | false}` changes or cancels a send
   (cancelled, the text and files stay).
-- **Message menu.** `extraActions={(msg) => [{ label, icon?, onPress, danger? }]}`
-  adds your own entries to the long-press menu (before Edit / Delete).
+- **Message menu.** The long-press sheet is laid out like desktop: quick
+  reactions (and "+" for the full picker) on top, then Reply, Reply in
+  thread, Copy, Edit (yours), Pin, Forward, then the rest, then Delete
+  last, groups split by dividers.
+  `extraActions={(msg) => [{ label, icon?, onPress, danger? }]}` adds your
+  own entries after the built-in ones (`danger` ones just above Delete).
   Deleting asks first: a native "Delete message?" alert, or your own
   `confirmDelete={(msg) => boolean | Promise<boolean>}`.
 - **New messages.** A "New messages" line sits above the first message that
