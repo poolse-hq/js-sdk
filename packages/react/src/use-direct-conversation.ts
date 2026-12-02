@@ -1,6 +1,7 @@
 import type { Conversation, Message, MessageCreateRequest } from '@poolse/sdk';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useConversationsStore, usePoolse } from './provider.js';
+import { useMe } from './use-me.js';
 
 export interface UseDirectConversationState {
   /** The DM, once it exists (found, or created by `send` / `ensure`). */
@@ -27,6 +28,8 @@ export interface UseDirectConversationState {
  * (B006). Opening a DM view looks the DM up (`findDirect`); when there is
  * none the view is a local draft, and the first `send` creates the DM and
  * sends the message together. The new DM joins `useConversations()`.
+ * When the other person writes first, the DM their message creates
+ * (`conversation:created`) replaces the draft by itself.
  *
  *     const dm = useDirectConversation(person.externalId);
  *     if (dm.conversation) return <ConversationView conversationId={dm.conversation.id} />;
@@ -35,6 +38,8 @@ export interface UseDirectConversationState {
 export function useDirectConversation(externalId: string | null): UseDirectConversationState {
   const chat = usePoolse();
   const store = useConversationsStore();
+  const { me } = useMe();
+  const meId = me?.id ?? null;
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [loading, setLoading] = useState(externalId !== null);
   const [error, setError] = useState<Error | null>(null);
@@ -74,6 +79,36 @@ export function useDirectConversation(externalId: string | null): UseDirectConve
       cancelled = true;
     };
   }, [chat, externalId]);
+
+  // A draft: the other person may write first. Their message creates the
+  // DM and announces it to us (`conversation:created`); switch to it.
+  const draft = externalId !== null && conversation === null && !loading;
+  useEffect(() => {
+    if (!draft || externalId === null || meId === null) return;
+    let cancelled = false;
+    const take = (conv: Conversation | null) => {
+      if (cancelled || !conv || current.current) return;
+      current.current = conv;
+      setConversation(conv);
+    };
+    const off = chat.realtime.user(meId).onConversationCreated((conv) => {
+      if (conv.type !== 'direct') return;
+      const ids = conv.member_external_ids;
+      if (ids) {
+        if (ids.includes(externalId)) take(conv);
+        return;
+      }
+      // A payload without members: ask which DM is ours.
+      chat.conversations
+        .findDirect(externalId)
+        .then(take)
+        .catch(() => undefined);
+    });
+    return () => {
+      cancelled = true;
+      off();
+    };
+  }, [chat, meId, externalId, draft]);
 
   const adopt = useCallback(
     (conv: Conversation) => {

@@ -1,5 +1,6 @@
 import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { usePoolse } from '../src/provider.js';
 import { useConversations } from '../src/use-conversations.js';
 import { useDirectConversation } from '../src/use-direct-conversation.js';
 import { jsonResponse, renderHookWithProvider } from './_helpers.js';
@@ -87,6 +88,36 @@ describe('useDirectConversation (B006)', () => {
     });
     expect(fetchFn.calls).toContain('POST /v1/conversations/c-dm/messages');
     expect(fetchFn.calls).not.toContain('POST /v1/conversations');
+  });
+
+  it('the draft follows the DM the other person creates by writing first', async () => {
+    const fetchFn = routed({
+      'GET /v1/me': () => jsonResponse({ id: 'u-me', external_id: 'me' }),
+      'GET /v1/conversations/direct/ana': notFound,
+    });
+    const { result } = renderHookWithProvider(
+      () => ({ chat: usePoolse(), dm: useDirectConversation('ana') }),
+      fetchFn,
+    );
+    await waitFor(() => expect(result.current.dm.isDraft).toBe(true));
+    await waitFor(() => expect(result.current.chat.realtime.peekUser()).not.toBeNull());
+    const user = result.current.chat.realtime.peekUser() as unknown as {
+      channel: { trigger(event: string, payload: unknown): void };
+    };
+    // Someone else's DM is not this one.
+    act(() =>
+      user.channel.trigger('conversation:created', {
+        ...dm,
+        id: 'c-other',
+        member_external_ids: ['me', 'bo'],
+      }),
+    );
+    expect(result.current.dm.isDraft).toBe(true);
+    act(() =>
+      user.channel.trigger('conversation:created', { ...dm, member_external_ids: ['ana', 'me'] }),
+    );
+    expect(result.current.dm.conversation?.id).toBe('c-dm');
+    expect(result.current.dm.isDraft).toBe(false);
   });
 
   it('ensure() creates the DM without a message (calls, file shares)', async () => {
