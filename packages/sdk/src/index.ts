@@ -24,6 +24,7 @@ export {
   forumStatusLabel,
   isForumPostResolved,
   type ForumPostEvent,
+  type ForumPostListView,
   type ForumPostRecord,
   type ForumPostStatus,
 } from './forum.js';

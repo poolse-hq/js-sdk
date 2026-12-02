@@ -56,4 +56,36 @@ describe('forum posts (B024 / B027)', () => {
       'p2',
     ]);
   });
+
+  it("keeps a list's filter and order (view)", () => {
+    const list = [
+      post('p1', { last_activity_at: '2026-12-02T10:00:00Z', created_at: '2026-12-01T00:00:00Z' }),
+      post('p2', { last_activity_at: '2026-12-02T09:00:00Z', created_at: '2026-12-01T01:00:00Z' }),
+    ];
+    const open = ['open', 'in_progress'] as const;
+    const at = (p: ForumPostRecord, action: 'created' | 'updated' = 'updated') =>
+      ({ action, channel_id: 'ch-1', conversation_id: 'c-1', post: p }) as const;
+    // Resolved: out of the open list, into the resolved one.
+    const done = at(post('p1', { status: 'done' }));
+    expect(
+      applyForumPostEvent(list, done, 'ch-1', { statuses: open }).map((p) => p.message_id),
+    ).toEqual(['p2']);
+    expect(
+      applyForumPostEvent<ForumPostRecord>([], done, 'ch-1', { statuses: ['done', 'closed'] }).map(
+        (p) => p.message_id,
+      ),
+    ).toEqual(['p1']);
+    // A comment moved p2's activity up: first by activity, in place by creation.
+    const bumped = at({ ...list[1]!, last_activity_at: '2026-12-02T11:00:00Z' });
+    expect(
+      applyForumPostEvent(list, bumped, 'ch-1', { sort: 'activity' }).map((p) => p.message_id),
+    ).toEqual(['p2', 'p1']);
+    expect(
+      applyForumPostEvent(list, bumped, 'ch-1', { sort: 'newest' }).map((p) => p.message_id),
+    ).toEqual(['p2', 'p1']);
+    expect(applyForumPostEvent(list, bumped, 'ch-1').map((p) => p.message_id)).toEqual([
+      'p1',
+      'p2',
+    ]);
+  });
 });

@@ -89,19 +89,52 @@ export function forumPostFromAppEvent(evt: AppEvent | null | undefined): ForumPo
   return data as ForumPostEvent;
 }
 
+/** How the list an event is applied to is shown (`applyForumPostEvent`). */
+export interface ForumPostListView {
+  /** The statuses the list shows (its filter); a post moved out of them leaves the list. Default: all. */
+  statuses?: readonly ForumPostStatus[];
+  /**
+   * The list's order: `activity` (newest `last_activity_at` first) or
+   * `newest` (newest `created_at` first). Default: none — an update stays
+   * in place and a new post goes first.
+   */
+  sort?: 'activity' | 'newest';
+}
+
+const timeOf = (iso: string | null | undefined): number => {
+  const t = iso ? Date.parse(iso) : NaN;
+  return Number.isNaN(t) ? 0 : t;
+};
+
 /**
  * A post list with a `forum:post` applied: an update replaces the post
  * in place, a new post goes first. Posts of another channel are ignored.
+ * With `view`, the list keeps its filter and order: a post whose status
+ * left `statuses` is dropped (one that entered them is added), and
+ * `sort` re-sorts after the change.
  */
 export function applyForumPostEvent<P extends ForumPostRecord>(
   posts: readonly P[],
   evt: ForumPostEvent,
   channelId: Uuid,
+  view: ForumPostListView = {},
 ): P[] {
   if (evt.channel_id !== channelId) return [...posts];
   const i = posts.findIndex((p) => p.message_id === evt.post.message_id);
-  if (i === -1) return [evt.post as P, ...posts];
-  const next = [...posts];
-  next[i] = { ...next[i]!, ...evt.post };
+  const merged = (i === -1 ? evt.post : { ...posts[i]!, ...evt.post }) as P;
+  if (view.statuses && !view.statuses.includes(merged.status ?? 'open')) {
+    return posts.filter((p) => p.message_id !== merged.message_id);
+  }
+  let next: P[];
+  if (i === -1) next = [merged, ...posts];
+  else {
+    next = [...posts];
+    next[i] = merged;
+  }
+  if (view.sort === 'activity') {
+    next.sort((a, b) => timeOf(b.last_activity_at) - timeOf(a.last_activity_at));
+  } else if (view.sort === 'newest') {
+    next.sort((a, b) => timeOf(b.created_at) - timeOf(a.created_at));
+  }
   return next;
 }
