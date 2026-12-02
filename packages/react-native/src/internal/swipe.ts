@@ -8,7 +8,13 @@
  */
 export type MessageSwipeAction = 'quote' | 'thread' | 'actions' | 'none';
 
-/** `swipeActions` on `MessageRow` / `ConversationView` / `ThreadView`. */
+/**
+ * `swipeActions` on `MessageRow` / `ConversationView` / `ThreadView`.
+ * Defaults: right quotes, left opens the actions tray (the owner's
+ * design, B012). The swipe claims a clear sideways drag before the
+ * bubble's children do, so a row with horizontally scrolling content of
+ * your own needs that side `'none'` (or `false`).
+ */
 export interface MessageSwipeActions {
   /** Swipe right. Defaults to `'quote'`. */
   right?: MessageSwipeAction;

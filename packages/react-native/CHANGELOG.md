@@ -16,6 +16,10 @@ versions follow [semver](https://semver.org).
   `ThreadView` and `MessageRow`, each side `'quote' | 'thread' | 'actions' |
 'none'` (defaults `right: 'quote'`, `left: 'actions'`); types
   `MessageSwipeAction`, `MessageSwipeActions` exported. Bubbles layout only.
+  The defaults are on in every `ConversationView` and `ThreadView`; a clear
+  sideways drag goes to the swipe before the bubble's children, so screens
+  whose rows scroll sideways (a custom attachment carousel, a wide code
+  block) set that side to `'none'` or `swipeActions={false}`.
 - `ThreadView` marks its thread read on the server while open (`markThreadRead`, default true), so thread replies stay read after a restart and on other devices. (B021)
 - Forum posts, one design with the web (B024 / B027): `ForumPostList` shows status chips, snippet and assignee, strikes done/closed titles through and counts comments; `ForumPost` gains optional `status`, `snippet`, `assigneeName`. New `ForumPostStatusChip`, `forumStatusColor`, `ForumPostTitle` and `ForumPostView` (title + status — tap to change with `onChangeStatus` — author, assignee, tags, description, comments as thread replies). `ThreadView` gains `title`, `rootContent`, `placeholder`, `emptyText`.
 - `ThreadSummary` shows the thread's unread replies (`thread_unread_count`) as a badge, and says so to screen readers. (B021)

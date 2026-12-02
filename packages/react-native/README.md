@@ -117,7 +117,11 @@ original.
   own messages. `swipeActions={{ right, left }}` (`ConversationView`,
   `ThreadView`, `MessageRow`) sets each side to `'quote'`, `'thread'`,
   `'actions'` or `'none'` (defaults `right: 'quote'`, `left: 'actions'`);
-  `swipeActions={false}` turns swiping off.
+  `swipeActions={false}` turns swiping off. A clear sideways drag on a row
+  is taken by the swipe before anything inside the bubble, so if your rows
+  render horizontally scrolling content (a custom attachment carousel, a
+  wide code block in a horizontal `ScrollView`), set that side to `'none'`
+  or `swipeActions={false}` for those screens.
 - **New messages.** A "New messages" line sits above the first message that
   was unread when the conversation opened; while it is off screen a pill jumps
   to it, loading older pages as needed. `newMessagesDivider={false}` turns
