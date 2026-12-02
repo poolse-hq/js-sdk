@@ -20,10 +20,13 @@ describe('useFeatures', () => {
     const load = vi.fn(async () => cat('enabled'));
     const { result } = renderHookWithProvider(() => useFeatures({ load }), scriptedFetch([]));
 
-    expect(result.current.isEnabled('voice_transcripts')).toBe(false);
+    // Before the first load: shown by default, hidden with fallback false.
+    expect(result.current.isEnabled('voice_transcripts')).toBe(true);
+    expect(result.current.isEnabled('voice_transcripts', false)).toBe(false);
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.isEnabled('voice_transcripts')).toBe(true);
-    expect(result.current.isEnabled('translation')).toBe(false);
+    expect(result.current.isEnabled('translation')).toBe(true);
+    expect(result.current.isEnabled('translation', false)).toBe(false);
 
     act(() => {
       for (const h of handlers)
@@ -35,6 +38,33 @@ describe('useFeatures', () => {
     expect(result.current.stateOf('voice_transcripts')).toBe('provider_error');
     expect(result.current.isEnabled('voice_transcripts')).toBe(false);
     expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('follows events on the admin shape through its catalogue', async () => {
+    const handlers: Array<(evt: AppEvent) => void> = [];
+    vi.spyOn(Poolse.prototype, 'onAppEvent').mockImplementation((fn) => {
+      handlers.push(fn);
+      return () => undefined;
+    });
+    const admin = {
+      features: { voice_transcripts: true },
+      catalogue: cat('enabled').features,
+    } as unknown as FeatureCatalogue;
+    const { result } = renderHookWithProvider(
+      () => useFeatures({ load: async () => admin }),
+      scriptedFetch([]),
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.isEnabled('voice_transcripts')).toBe(true);
+    act(() => {
+      for (const h of handlers)
+        h({
+          type: 'workspace:updated',
+          data: { kind: 'features', features: cat('provider_error').features },
+        });
+    });
+    expect(result.current.isEnabled('voice_transcripts')).toBe(false);
+    expect(result.current.catalogue?.features).toEqual({ voice_transcripts: true });
   });
 
   it('keeps the error of a failed load', async () => {

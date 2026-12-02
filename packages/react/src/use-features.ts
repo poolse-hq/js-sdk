@@ -17,7 +17,11 @@ export interface UseFeaturesState {
   catalogue: FeatureCatalogue | null;
   loading: boolean;
   error: Error | null;
-  /** Whether a feature works; `fallback` (default `false`) until the catalogue names it. */
+  /**
+   * Whether a feature works; `fallback` until the catalogue names it (not
+   * loaded, an older server, an unknown key): `true` by default, as
+   * `isFeatureEnabled`.
+   */
   isEnabled: (key: FeatureKey | string, fallback?: boolean) => boolean;
   /** A feature's state, or `null` when not known. */
   stateOf: (key: FeatureKey | string) => FeatureState | null;
@@ -69,7 +73,10 @@ export function useFeatures({ load, initial = null }: UseFeaturesOptions): UseFe
       if (!features) return;
       gen.current += 1;
       setLoading(false);
-      setCatalogue((prev) => ({ ...(prev ?? {}), features }));
+      // The admin shape keeps its boolean `features`; the statuses live in `catalogue`.
+      setCatalogue((prev) =>
+        prev?.catalogue ? { ...prev, catalogue: features } : { ...(prev ?? {}), features },
+      );
     });
     let wasConnected = chat.realtime.getStatus() === 'connected';
     let connectedBefore = wasConnected;
@@ -87,7 +94,7 @@ export function useFeatures({ load, initial = null }: UseFeaturesOptions): UseFe
   }, [chat, refresh]);
 
   const isEnabled = useCallback(
-    (key: FeatureKey | string, fallback = false) => isFeatureEnabled(catalogue, key, fallback),
+    (key: FeatureKey | string, fallback = true) => isFeatureEnabled(catalogue, key, fallback),
     [catalogue],
   );
   const stateOf = useCallback(

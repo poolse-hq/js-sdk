@@ -89,34 +89,51 @@ export interface FeatureChecklistItem {
   admin_action?: string | null;
 }
 
-/** `GET /workspace/v1/features` (and the admin variant, with `checklist`). */
+/**
+ * `GET /workspace/v1/features`, or the admin variant
+ * (`GET /workspace/v1/admin/features`), which has `catalogue` and
+ * `checklist` and keeps `features` as the older boolean map. The helpers
+ * read either shape.
+ */
 export interface FeatureCatalogue {
+  /** Each feature's status. On the admin route: the older `{key: boolean}` map (read through `catalogue`). */
   features: Record<string, FeatureStatus>;
+  /** Admin route only: the per-feature statuses (what `features` is on the member route). */
+  catalogue?: Record<string, FeatureStatus>;
   services?: Record<string, ServiceStatus>;
   checked_at?: string | null;
   /** Admin only: everything not enabled, as a setup checklist. */
   checklist?: FeatureChecklistItem[];
 }
 
-type Catalogue = Pick<FeatureCatalogue, 'features'> | null | undefined;
+type Catalogue = Pick<FeatureCatalogue, 'features' | 'catalogue'> | null | undefined;
 
-/** A feature's state, or `null` when the catalogue doesn't name it (an older server, or not loaded). */
+/**
+ * A feature's state, or `null` when the catalogue doesn't name it (an
+ * older server, or not loaded). Reads the admin shape (`catalogue`) and
+ * a plain boolean (the older map: `true` = enabled, `false` = off) too.
+ */
 export function featureState(catalogue: Catalogue, key: FeatureKey | string): FeatureState | null {
-  const f = catalogue?.features?.[key];
-  if (!f) return null;
-  if (f.state) return f.state;
-  return f.enabled ? 'enabled' : 'off';
+  const f: unknown = catalogue?.catalogue?.[key] ?? catalogue?.features?.[key];
+  if (typeof f === 'boolean') return f ? 'enabled' : 'off';
+  if (!f || typeof f !== 'object') return null;
+  const s = f as Partial<FeatureStatus>;
+  if (s.state) return s.state;
+  return s.enabled ? 'enabled' : 'off';
 }
 
 /**
  * Whether the feature works. `fallback` is the answer when the catalogue
- * doesn't name it (not loaded yet, or an older server): `false` by
- * default, so AI features stay hidden until the server says they work.
+ * doesn't name it — not loaded yet, a server older than the catalogue, or
+ * a key that server doesn't know: `true` by default, as the apps always
+ * did (an older server hides AI features it can't serve through its own
+ * `/info` list). Pass `false` to keep something hidden until the server
+ * says it works.
  */
 export function isFeatureEnabled(
   catalogue: Catalogue,
   key: FeatureKey | string,
-  fallback = false,
+  fallback = true,
 ): boolean {
   const s = featureState(catalogue, key);
   return s === null ? fallback : s === 'enabled';

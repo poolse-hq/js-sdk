@@ -28,8 +28,24 @@ describe('feature states', () => {
     expect(featureState(null, 'messaging')).toBeNull();
     expect(isFeatureEnabled(cat, 'messaging')).toBe(true);
     expect(isFeatureEnabled(cat, 'voice_transcripts', true)).toBe(false);
-    expect(isFeatureEnabled(cat, 'translation')).toBe(false);
-    expect(isFeatureEnabled(undefined, 'translation', true)).toBe(true);
+    // Not named (older server, not loaded, unknown key): shown, as the apps did (SDK-4).
+    expect(isFeatureEnabled(cat, 'translation')).toBe(true);
+    expect(isFeatureEnabled(undefined, 'translation')).toBe(true);
+    expect(isFeatureEnabled(null, 'translation', false)).toBe(false);
+  });
+
+  it('reads the admin shape (catalogue + boolean features) and plain booleans', () => {
+    const admin = {
+      features: {
+        transcription: true,
+        translation: false,
+      } as unknown as FeatureCatalogue['features'],
+      catalogue: { transcription: { state: 'provider_error', enabled: false } },
+    } as FeatureCatalogue;
+    expect(featureState(admin, 'transcription')).toBe('provider_error');
+    expect(isFeatureEnabled(admin, 'transcription')).toBe(false);
+    expect(featureState({ features: admin.features }, 'transcription')).toBe('enabled');
+    expect(featureState({ features: admin.features }, 'translation')).toBe('off');
   });
 
   it('labels', () => {

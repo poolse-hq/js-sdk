@@ -552,7 +552,9 @@ transcriptStateOf(attachment); // 'ready' | 'pending' | 'failed' | 'unavailable'
 transcriptStateLabel('failed'); // 'No transcript'
 
 // Feature states from the Workspace (`GET /workspace/v1/features`).
-isFeatureEnabled(catalogue, 'voice_transcripts'); // false unless the server says it works
+isFeatureEnabled(catalogue, 'voice_transcripts'); // false once the server says it doesn't work
+isFeatureEnabled(null, 'voice_transcripts'); // true: not loaded / older server → shown, as before
+isFeatureEnabled(null, 'voice_transcripts', false); // keep it hidden until the server says so
 featuresFromAppEvent(evt); // the new map from workspace:updated {kind: "features"}
 
 // Calls: the server ends a call left with one person (reason `alone`).
