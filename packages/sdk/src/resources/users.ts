@@ -38,7 +38,10 @@ export class UsersResource {
   /** Users the server said are agents (AG1), by external id. Kept across `invalidate`. */
   private readonly agents = new Map<string, AgentInfo>();
   /** Resolver misses: how many retries are spent, and the next one. */
-  private readonly misses = new Map<string, { tries: number; timer: ReturnType<typeof setTimeout> | null }>();
+  private readonly misses = new Map<
+    string,
+    { tries: number; timer: ReturnType<typeof setTimeout> | null }
+  >();
 
   constructor(private readonly config: ResolvedConfig) {}
 
