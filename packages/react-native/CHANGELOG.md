@@ -16,6 +16,7 @@ versions follow [semver](https://semver.org).
   `ThreadView` and `MessageRow`, each side `'quote' | 'thread' | 'actions' |
 'none'` (defaults `right: 'quote'`, `left: 'actions'`); types
   `MessageSwipeAction`, `MessageSwipeActions` exported. Bubbles layout only.
+- `ThreadView` marks its thread read on the server while open (`markThreadRead`, default true), so thread replies stay read after a restart and on other devices. (B021)
 
 ### Changed
 

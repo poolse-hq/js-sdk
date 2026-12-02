@@ -14,6 +14,10 @@ All notable changes to `@poolse/react-ui` are documented here. Format follows
 - `EmojiPicker`: the category bar stays inside the picker — tabs shrink to fit and the bar scrolls sideways if there are still too many (workspace emoji + recent + nine sets used to spill past its right edge). (B023)
 - Composer (`MessageComposer`, `MentionInput`): long text no longer turns the field into an egg — it is a pill on one line and a rounded rectangle once it wraps (`data-multiline` on the textarea; `--poolse-composer-radius` / `--poolse-composer-radius-multiline` to theme it); attach, emoji and send stay on the bottom line. (B025)
 
+### Added
+
+- `ThreadView` marks its thread read on the server while open (`markThreadRead`, default true), so thread replies stay read after a restart and on other devices. (B021)
+
 ## [3.11.0] - 2026-12-01
 
 ### Changed

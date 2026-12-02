@@ -207,6 +207,34 @@ describe('timings', () => {
 });
 
 describe('unread totals', () => {
+  it('carries the followed threads with unread replies, re-read after thread:read (B021)', async () => {
+    let threads = 3;
+    const fetchFn = routedFetch((_m, path) => {
+      if (path === '/v1/me/unread')
+        return json({
+          unread_total: 1,
+          mention_total: 0,
+          conversations_with_unread: 1,
+          threads,
+        });
+      if (path === '/v1/me') return json({ id: 'u-1' });
+      throw new Error(path);
+    });
+    const c = client({}, fetchFn);
+    c.unread.subscribe(() => undefined);
+    await vi.waitFor(() => expect(c.unread.get().threads).toBe(3));
+    await vi.waitFor(() => expect(c.realtime.peekUser()).not.toBeNull());
+    threads = 2;
+    trigger(c.realtime.peekUser(), 'thread:read', {
+      root_id: 'root',
+      conversation_id: 'c-1',
+      last_read_message_id: 'r',
+      last_read_at: null,
+    });
+    await vi.waitFor(() => expect(c.unread.get().threads).toBe(2), { timeout: 2000 });
+    await c.destroy();
+  });
+
   it('folds conversation:read into the server totals', async () => {
     const fetchFn = routedFetch((_m, path) => {
       if (path === '/v1/me/unread')

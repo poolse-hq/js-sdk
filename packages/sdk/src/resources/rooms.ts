@@ -12,6 +12,12 @@ export interface RoomSession {
   livekit: { url: string; token: string };
   /** Authorizes leaving (`leave`); scoped to this call. */
   control_token: string;
+  /**
+   * The install's `alone_timeout_s` (B007): the server ends the call or
+   * room after one person has been alone this long (`0` = never). Hand it
+   * to `CallRoom` with the connection (`CallConnection.alone_timeout_s`).
+   */
+  alone_timeout_s?: number | null;
 }
 
 /**

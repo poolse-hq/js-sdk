@@ -238,6 +238,18 @@ export interface ConversationUpdatedEvent {
  * record / system message advanced it). Sent to all of their devices
  * so every unread badge agrees.
  */
+/**
+ * `thread:read` on `user:<id>` — the user's read marker in a thread moved
+ * on another device (B021). The thread's unread count is 0 up to
+ * `last_read_message_id`.
+ */
+export interface ThreadReadEvent {
+  root_id: Uuid;
+  conversation_id: Uuid;
+  last_read_message_id: Uuid | null;
+  last_read_at: string | null;
+}
+
 export interface ConversationReadEvent {
   conversation_id: Uuid;
   last_read_message_id: Uuid | null;

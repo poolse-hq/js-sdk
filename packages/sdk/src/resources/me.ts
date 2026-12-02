@@ -1,5 +1,5 @@
 import type { RestClient } from '../rest-client.js';
-import type { Me, NotificationPreferences } from '../types.js';
+import type { Me, MyThreadsOptions, NotificationPreferences, ThreadSummaryPage } from '../types.js';
 
 export interface UpdateMeRequest {
   /**
@@ -38,6 +38,24 @@ export class MeResource {
   constructor(private readonly client: RestClient) {}
 
   /** GET /v1/me */
+  /**
+   * `GET /v1/me/threads` (B021) — threads the caller follows, newest
+   * activity first, with each one's `unread_count`. `{ unread: true }`
+   * for only the ones with unread replies; page with `next_cursor`.
+   */
+  threads(opts: MyThreadsOptions = {}, signal?: AbortSignal): Promise<ThreadSummaryPage> {
+    return this.client.request<ThreadSummaryPage>({
+      method: 'GET',
+      path: '/v1/me/threads',
+      query: {
+        ...(opts.unread ? { unread: 'true' } : {}),
+        ...(opts.limit !== undefined ? { limit: opts.limit } : {}),
+        ...(opts.cursor ? { cursor: opts.cursor } : {}),
+      },
+      ...(signal ? { signal } : {}),
+    });
+  }
+
   async show(signal?: AbortSignal): Promise<Me> {
     const me = await this.client.request<Me>({
       method: 'GET',

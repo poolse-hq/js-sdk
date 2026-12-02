@@ -353,6 +353,13 @@ export interface Message {
   /** Who replied in the thread, most recent first, at most 10. */
   thread_participants?: ThreadParticipant[];
   /**
+   * Thread roots (B021): replies by others after the caller's thread read
+   * marker, in threads the caller follows; `0` for threads they don't
+   * follow. Kept on the server, so every device agrees. Absent on older
+   * servers.
+   */
+  thread_unread_count?: number;
+  /**
    * Quote reply (WhatsApp-style): id of the message being quoted.
    * Independent of `reply_to_id` (which drives thread promotion).
    * Quoted replies stay in the main feed, NOT in a thread side-pane.
@@ -739,4 +746,38 @@ export interface ErrorEnvelope {
     doc_url: string;
     details?: Record<string, unknown>;
   };
+}
+
+// ── Thread read state (B021) ─────────────────────────────────────────────
+
+/** `POST /v1/messages/:id/thread-read` — the caller's read marker in one thread. */
+export interface ThreadRead {
+  root_id: Uuid;
+  conversation_id: Uuid;
+  last_read_message_id: Uuid | null;
+  last_read_at: IsoDateTime | null;
+  unread_count: number;
+}
+
+/** One thread the caller follows (`GET /v1/me/threads`). */
+export interface ThreadSummary {
+  root: Message;
+  conversation_id: Uuid;
+  reply_count: number;
+  last_reply_at: IsoDateTime | null;
+  unread_count: number;
+  last_read_at: IsoDateTime | null;
+  following: boolean;
+}
+
+export interface ThreadSummaryPage {
+  data: ThreadSummary[];
+  next_cursor: string | null;
+}
+
+export interface MyThreadsOptions {
+  /** Only threads with unread replies. */
+  unread?: boolean;
+  limit?: number;
+  cursor?: string;
 }

@@ -11,6 +11,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useConversationsStore, usePoolse } from './provider.js';
 import { useMe } from './use-me.js';
+import { onThreadRead, withThreadRead, withThreadReply } from './thread-read.js';
 
 interface UseMessagesState {
   /** Newest-last array. The wire returns newest-first; we reverse so list rendering matches reading order. */
@@ -257,7 +258,13 @@ export function useMessages(conversationId: string): UseMessagesState {
       if (msg.thread_root_id) {
         setMessages((prev) =>
           prev.map((m) =>
-            m.id === msg.thread_root_id ? { ...m, reply_count: (m.reply_count ?? 0) + 1 } : m,
+            m.id === msg.thread_root_id
+              ? withThreadReply(
+                  { ...m, reply_count: (m.reply_count ?? 0) + 1 },
+                  msg,
+                  meIdRef.current,
+                )
+              : m,
           ),
         );
         return;
@@ -348,6 +355,17 @@ export function useMessages(conversationId: string): UseMessagesState {
       // tears everything down.
     };
   }, [chat, conversationId]);
+
+  // A thread read here or on another device: its root shows no unread (B021).
+  const meId = me?.id ?? null;
+  useEffect(
+    () =>
+      onThreadRead(chat, meId, (evt) => {
+        if (evt.conversation_id && evt.conversation_id !== conversationId) return;
+        setMessages((prev) => patchById(prev, evt.root_id, withThreadRead));
+      }),
+    [chat, conversationId, meId],
+  );
 
   const loadMore = useCallback(async () => {
     if (!hasMore || loading) return;

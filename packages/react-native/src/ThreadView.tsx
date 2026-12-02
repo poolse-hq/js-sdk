@@ -37,6 +37,11 @@ import { useTheme } from './theme/PoolseTheme.js';
 
 export interface ThreadViewProps {
   visible: boolean;
+  /**
+   * Mark the thread read on the server while it is open (B021), so it
+   * stays read after a restart and on other devices. Default true.
+   */
+  markThreadRead?: boolean;
   onClose: () => void;
   conversationId: Uuid;
   rootMessage: Message;
@@ -111,6 +116,7 @@ const SHEET_HEIGHT_FRACTION = 0.88;
  * its parent (the sheet), not the screen.
  */
 export function ThreadView({
+  markThreadRead = true,
   visible,
   onClose,
   conversationId,
@@ -154,6 +160,7 @@ export function ThreadView({
           linkPreviews={linkPreviews}
           follow={follow}
           alsoSendToChannel={alsoSendToChannel}
+          markThreadRead={markThreadRead && visible}
           hooks={hooks}
         />
       </UploadProvider>
@@ -174,9 +181,11 @@ function ThreadSheet({
   linkPreviews,
   follow,
   alsoSendToChannel,
+  markThreadRead,
   hooks,
 }: {
   hooks: ThreadHooks;
+  markThreadRead: boolean;
   onClose: () => void;
   conversationId: Uuid;
   rootMessage: Message;
@@ -205,7 +214,7 @@ function ThreadSheet({
     delete: deleteReply,
     loadMore,
     hasMore,
-  } = useThread(conversationId, rootMessage.id);
+  } = useThread(conversationId, rootMessage.id, { markRead: markThreadRead });
   const insets = useSafeInsets();
   const { height: windowHeight } = useWindowDimensions();
   // Measured modal height — on some Android builds the window

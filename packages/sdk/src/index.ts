@@ -510,6 +510,7 @@ export type {
   AppEvent,
   ConversationCreatedEvent,
   ConversationReadEvent,
+  ThreadReadEvent,
   UnreadTotalsEvent,
   ConversationUpdatedEvent,
   MemberReadEvent,
@@ -581,6 +582,10 @@ export type {
   ReactionRequest,
   ReadRequest,
   ThreadParticipant,
+  ThreadRead,
+  ThreadSummary,
+  ThreadSummaryPage,
+  MyThreadsOptions,
   Uuid,
 } from './types.js';
 

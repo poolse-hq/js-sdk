@@ -25,6 +25,8 @@ export interface UnreadSummary {
   mention_total: number;
   /** Conversations with at least one unread message. */
   conversations_with_unread: number;
+  /** Followed threads with unread replies (B021; newer servers). */
+  threads?: number;
 }
 
 export interface UnreadTotals {
@@ -34,6 +36,11 @@ export interface UnreadTotals {
   mentions: number;
   /** Conversations with anything unread. */
   conversations: number;
+  /**
+   * Followed threads with unread replies (B021). Absent until a server
+   * that counts them answers; re-read when a thread is marked read.
+   */
+  threads?: number;
   /**
    * `'server'` — from `GET /v1/me/unread`, kept live; `'local'` — the
    * server has no such endpoint, so these are the sum of the
@@ -121,6 +128,7 @@ export class UnreadResource {
           unread: num(s.unread_total),
           mentions: num(s.mention_total),
           conversations: num(s.conversations_with_unread),
+          ...threadsOf(s, this.totals),
           source: 'server',
           loading: false,
           error: null,
@@ -289,6 +297,10 @@ export class UnreadResource {
       this.apply(evt.conversation_id, evt.unread_count, evt.mention_unread_count ?? 0);
       if (evt.totals) this.applyServer(evt.totals);
     });
+    // A thread read on some device: its share of `threads` is unknown here.
+    const offThreadRead = user.onThreadRead(() => {
+      if (this.serverSupported && this.totals.threads !== undefined) this.scheduleRefetch();
+    });
     // Joined before we subscribed (so without the opt-in): ask once.
     if (user.isJoined()) {
       void user.requestUnreadTotals().then(
@@ -314,6 +326,7 @@ export class UnreadResource {
     return () => {
       offTotals();
       offRead();
+      offThreadRead();
       offUpdated();
     };
   }
@@ -327,6 +340,7 @@ export class UnreadResource {
       unread: num(s.unread_total),
       mentions: num(s.mention_total),
       conversations: num(s.conversations_with_unread),
+      ...threadsOf(s, this.totals),
       source: 'server',
       loading: false,
       error: null,
@@ -341,4 +355,10 @@ export class UnreadResource {
 
 function num(v: unknown): number {
   return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : 0;
+}
+
+// The thread count from a summary, else the one we had (an event without it).
+function threadsOf(s: UnreadSummary, prev: UnreadTotals): { threads?: number } {
+  if (typeof s.threads === 'number') return { threads: num(s.threads) };
+  return prev.threads !== undefined ? { threads: prev.threads } : {};
 }

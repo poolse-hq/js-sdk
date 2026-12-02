@@ -27,7 +27,7 @@ export { useConversations } from './use-conversations.js';
 export { useMembers } from './use-members.js';
 export { useMessages } from './use-messages.js';
 export { useReactions, type ReactionMap } from './use-reactions.js';
-export { useThread } from './use-thread.js';
+export { useThread, type UseThreadOptions } from './use-thread.js';
 export { useTyping } from './use-typing.js';
 export { useMessageStreams, type MessageStream } from './use-message-streams.js';
 export { usePresence, useConversationPresence } from './use-presence.js';

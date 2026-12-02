@@ -34,6 +34,7 @@ import type {
   CallStartedEvent,
   ConversationCreatedEvent,
   ConversationReadEvent,
+  ThreadReadEvent,
   ConversationUpdatedEvent,
   MemberReadEvent,
   MentionEvent,
@@ -1128,6 +1129,11 @@ export class UserChannel {
    */
   onConversationRead(fn: (evt: ConversationReadEvent) => void): Unsubscribe {
     return this.subscribe('conversation:read', fn as (p: unknown) => void);
+  }
+
+  /** Your read marker in a thread moved on another device (`thread:read`, B021). */
+  onThreadRead(fn: (evt: ThreadReadEvent) => void): Unsubscribe {
+    return this.subscribe('thread:read', fn as (p: unknown) => void);
   }
 
   /**

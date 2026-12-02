@@ -260,3 +260,59 @@ describe('useThread: server events', () => {
     expect(r2).toMatchObject({ body: null, deleted_at: '2026-01-03T00:00:00Z', reactions: {} });
   });
 });
+
+describe('thread read state (B021)', () => {
+  it('useThread({ markRead }) marks the thread read and zeroes the root in useMessages', async () => {
+    const reads: string[] = [];
+    const fetchFn = routedFetch({
+      'GET /v1/me': () => jsonResponse(me),
+      'GET /v1/conversations/c-1/messages': () =>
+        jsonResponse({ data: [msg('root', 1, { reply_count: 2, thread_unread_count: 2 })] }),
+      'GET /v1/messages/root/replies': () =>
+        jsonResponse({
+          data: [
+            msg('r1', 2, { thread_root_id: 'root', reply_to_id: 'root' }),
+            msg('r2', 3, { thread_root_id: 'root', reply_to_id: 'root' }),
+          ],
+        }),
+      'POST /v1/messages/root/thread-read': (req) => {
+        void req.json().then((b: { message_id?: string }) => reads.push(b.message_id ?? ''));
+        return jsonResponse({
+          root_id: 'root',
+          conversation_id: 'c-1',
+          last_read_message_id: 'r2',
+          last_read_at: null,
+          unread_count: 0,
+        });
+      },
+    });
+    const { result, rerender } = renderHookWithProvider(
+      ({ open }: { open: boolean }) => {
+        const chat = usePoolse();
+        const view = useMessages('c-1');
+        const thread = useThread('c-1', 'root', { markRead: open });
+        return { chat, view, thread };
+      },
+      fetchFn,
+      { initialProps: { open: false } },
+    );
+    await waitFor(() => expect(result.current.view.loading).toBe(false));
+    await waitFor(() => expect(result.current.thread.loading).toBe(false));
+    const root = () => result.current.view.messages.find((m) => m.id === 'root')!;
+    expect(root().thread_unread_count).toBe(2);
+
+    // A reply from someone else while closed: one more unread.
+    act(() =>
+      (result.current.chat.realtime.conversation('c-1') as unknown as Triggerable).channel.trigger(
+        'message:new',
+        msg('r3', 4, { thread_root_id: 'root', reply_to_id: 'root', sender_id: 'u-2' }),
+      ),
+    );
+    expect(root().thread_unread_count).toBe(3);
+    expect(reads).toEqual([]);
+
+    rerender({ open: true });
+    await waitFor(() => expect(root().thread_unread_count).toBe(0));
+    expect(reads).toEqual(['r3']);
+  });
+});

@@ -32,6 +32,11 @@ import { PoolseIcon } from './PoolseIcon.js';
 
 export interface ThreadViewProps {
   conversationId: Uuid;
+  /**
+   * Mark the thread read on the server while it is open (B021), so it
+   * stays read after a restart and on other devices. Default true.
+   */
+  markThreadRead?: boolean;
   /** The root message of the thread. ThreadView shows this at the top + lists replies under it. */
   rootMessage: Message;
   /** Triggered when the user closes the pane (X button). */
@@ -82,6 +87,7 @@ export interface ThreadViewProps {
 }
 
 export function ThreadView({
+  markThreadRead = true,
   conversationId,
   rootMessage,
   onClose,
@@ -114,7 +120,7 @@ export function ThreadView({
     sendReply,
     edit,
     delete: deleteReply,
-  } = useThread(conversationId, rootMessage.id);
+  } = useThread(conversationId, rootMessage.id, { markRead: markThreadRead });
 
   // In-place edit state, owned by ThreadView so each reply row can
   // surface the edit/delete affordances on its own action popover.

@@ -15,6 +15,7 @@ All notable changes to `@poolse/react` are documented here. Format follows
 - `useFeatures({ load, initial? })` → `{ catalogue, loading, error, isEnabled(key, fallback?), stateOf(key), refresh }`: the workspace's feature states (B003), replaced live on `workspace:updated` `{kind: "features"}` and reloaded after a reconnect. `load` is the app's Workspace call (`GET /workspace/v1/features`).
 - `useDirectConversation(externalId)` → `{ conversation, loading, error, isDraft, send(attrs), ensure() }`: a DM view that is a local draft until the first `send` creates the DM with the message (B006); `ensure()` creates it for a call or file share started from the draft. The new DM joins `useConversations()`.
 - `useCallRoom(...).endReason`: why the server ended the call you are in (`call:finished` `reason`, e.g. `alone` — word it with `callEndReasonText`), null while it runs; cleared by the next `join()`. (B007)
+- `useThread(conversationId, rootId, { markRead })` and `useThread().markRead(messageId?)`: mark the thread read on the server (B021) — with `markRead: true` once the replies load and on every new reply. `useMessages` keeps a root's `thread_unread_count` live: +1 for a reply by someone else, 0 when the thread is read here or on another device (`thread:read`).
 
 ## [3.11.0] - 2026-12-01
 

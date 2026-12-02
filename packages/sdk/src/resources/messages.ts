@@ -8,6 +8,7 @@ import type {
   MessageList,
   MessageUpdateRequest,
   ReactionRequest,
+  ThreadRead,
   Uuid,
 } from '../types.js';
 import { safeUuid } from '../uuid.js';
@@ -175,6 +176,22 @@ export class MessageHandle {
     return this.client.request<Message>({
       method: 'GET',
       path: `/v1/messages/${this.id}`,
+      ...(signal ? { signal } : {}),
+    });
+  }
+
+  /**
+   * `POST /v1/messages/:id/thread-read` (B021) — mark this message's
+   * thread read up to `messageId` (default: its newest reply). The id may
+   * be the root or any reply. Stored on the server, so the thread stays
+   * read after a restart and on the user's other devices (`thread:read`);
+   * the marker never moves backwards.
+   */
+  markThreadRead(messageId?: Uuid, signal?: AbortSignal): Promise<ThreadRead> {
+    return this.client.request<ThreadRead>({
+      method: 'POST',
+      path: `/v1/messages/${this.id}/thread-read`,
+      body: messageId ? { message_id: messageId } : {},
       ...(signal ? { signal } : {}),
     });
   }
