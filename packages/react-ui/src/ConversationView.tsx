@@ -55,7 +55,7 @@ import {
 } from './drafts.js';
 import { EmptyState } from './EmptyState.js';
 import { isTypingTarget, matchesAny, resolveKeymap, type PoolseKeymapOverrides } from './keymap.js';
-import { prefersReducedMotion } from './motion.js';
+import { highlightRow, prefersReducedMotion } from './motion.js';
 import { computeGroupPosition, formatDayLabel, sameDay } from './grouping.js';
 import {
   mentionsViewer,
@@ -304,6 +304,17 @@ export interface ConversationViewProps {
   focusMessageId?: Uuid | null;
   /** `focusMessageId` couldn't be found in this conversation. */
   onFocusMessageNotFound?: (messageId: Uuid) => void;
+  /**
+   * Open this thread's pane from outside (a notification, a link, a
+   * search hit, a pin, a task): older pages load until the root is
+   * there, then the pane opens; with `messageId` that reply scrolls into
+   * view and flashes. Pass a new object to open it again. A root that
+   * can't be found shows the `focusMessageId` notice and fires
+   * `onFocusMessageNotFound(rootId)`. Needs `threads`.
+   */
+  openThread?: { rootId: Uuid; messageId?: Uuid | null } | null;
+  /** The thread pane opened (`rootId`) or closed (`null`), by the user or through `openThread`. */
+  onThreadChange?: (rootId: Uuid | null) => void;
   /** Makes the sender label on other people's messages a button. */
   onSenderPress?: (user: MessageUser) => void;
   /** Makes the avatar next to other people's messages a button. */
@@ -415,6 +426,8 @@ export function ConversationView({
   avatars = 'auto',
   onMarkedRead,
   focusMessageId = null,
+  openThread = null,
+  onThreadChange,
   onFocusMessageNotFound,
   onSenderPress,
   onAvatarPress,
@@ -824,6 +837,31 @@ export function ConversationView({
     // `loading` flips only while a conversation's first page loads.
   }, [focusMessageId, conversationId, loading, loadUntil, focusMiss]);
 
+  // `openThread`: load until the root is there, then open its pane.
+  useEffect(() => {
+    if (!openThread || !threads || loading) return;
+    const { rootId, messageId } = openThread;
+    const forConversation = conversationId;
+    let current = true;
+    loadUntil(rootId)
+      .then((found) => {
+        if (!current || conversationIdRef.current !== forConversation) return;
+        if (!found) {
+          focusMiss(rootId);
+          return;
+        }
+        setThreadRootId(rootId);
+        setThreadFocusId(messageId ?? null);
+      })
+      .catch(() => {
+        if (current) focusMiss(rootId);
+      });
+    return () => {
+      current = false;
+    };
+    // `loading` flips only while a conversation's first page loads.
+  }, [openThread, threads, conversationId, loading, loadUntil, focusMiss]);
+
   useEffect(() => {
     if (!pendingFocusId) return;
     const root = listRef.current;
@@ -904,6 +942,16 @@ export function ConversationView({
   // Editing + thread-open state — controlled by the ConversationView itself.
   const [editingId, setEditingId] = useState<Uuid | null>(null);
   const [threadRootId, setThreadRootId] = useState<Uuid | null>(null);
+  // The reply to show once the pane opened through `openThread`.
+  const [threadFocusId, setThreadFocusId] = useState<Uuid | null>(null);
+  const onThreadChangeRef = useRef(onThreadChange);
+  onThreadChangeRef.current = onThreadChange;
+  const threadReported = useRef<Uuid | null>(null);
+  useEffect(() => {
+    if (threadReported.current === threadRootId) return;
+    threadReported.current = threadRootId;
+    onThreadChangeRef.current?.(threadRootId);
+  }, [threadRootId]);
   const threadRoot = useMemo(
     () => (threadRootId ? (messages.find((m) => m.id === threadRootId) ?? null) : null),
     [threadRootId, messages],
@@ -918,6 +966,7 @@ export function ConversationView({
     setReplyingToState(null);
     setEditingId(null);
     setThreadRootId(null);
+    setThreadFocusId(null);
     setSendNotice(null);
   }, [conversationId]);
 
@@ -1493,7 +1542,10 @@ export function ConversationView({
                       setEditingId(null);
                     }}
                     onDelete={() => askThenDelete(msg)}
-                    onOpenThread={() => setThreadRootId(msg.id)}
+                    onOpenThread={() => {
+                      setThreadRootId(msg.id);
+                      setThreadFocusId(null);
+                    }}
                     onQuote={() => setReplyingTo(msg)}
                     {...(!isSelf && msg.sequence !== Number.MAX_SAFE_INTEGER
                       ? { onMarkUnread: () => void markUnreadFrom(msg) }
@@ -1630,7 +1682,11 @@ export function ConversationView({
             <ThreadView
               conversationId={conversationId}
               rootMessage={threadRoot}
-              onClose={() => setThreadRootId(null)}
+              focusMessageId={threadFocusId}
+              onClose={() => {
+                setThreadRootId(null);
+                setThreadFocusId(null);
+              }}
               layout={layout}
               {...(timeFormat ? { timeFormat } : {})}
               showAvatars={showAvatarsResolved}
@@ -1663,15 +1719,6 @@ function scrollDividerIntoView(el: HTMLElement | null): void {
   if (el && typeof el.scrollIntoView === 'function') {
     el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
   }
-}
-
-// Scroll a message row into view and flash it.
-function highlightRow(el: HTMLElement): void {
-  if (typeof el.scrollIntoView === 'function') {
-    el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
-  }
-  el.classList.add('poolse-message-row--highlight');
-  setTimeout(() => el.classList.remove('poolse-message-row--highlight'), 1600);
 }
 
 // Grouping helpers live in `./grouping.ts` so they're testable in

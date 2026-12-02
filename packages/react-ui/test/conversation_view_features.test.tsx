@@ -156,6 +156,55 @@ describe('<ConversationView> focusMessageId', () => {
   });
 });
 
+describe('<ConversationView> openThread', () => {
+  it('opens the thread pane from outside and flashes the reply', async () => {
+    const reply = {
+      ...msg(9),
+      id: 'r1',
+      body: 'the reply',
+      thread_root_id: 'm2',
+      reply_to_id: 'm2',
+    };
+    const fetchFn = routedFetch({
+      'GET /v1/me': () => jsonResponse(me),
+      'GET /v1/conversations': () => jsonResponse({ data: [conv('c-1', 0)] }),
+      'GET /v1/conversations/c-1/messages': () => jsonResponse({ data: page(1, 3) }),
+      'GET /v1/conversations/c-1/members': () => jsonResponse({ data: [] }),
+      'POST /v1/conversations/c-1/read': () => noContent(),
+      'GET /v1/messages/m2/replies': () => jsonResponse({ data: [reply] }),
+      'POST /v1/messages/m2/thread-read': () =>
+        jsonResponse({
+          root_id: 'm2',
+          conversation_id: 'c-1',
+          last_read_message_id: 'r1',
+          last_read_at: null,
+          unread_count: 0,
+        }),
+    });
+    const onThreadChange = vi.fn();
+    const { container } = renderWithProvider(
+      <ConversationView
+        conversationId="c-1"
+        openThread={{ rootId: 'm2', messageId: 'r1' }}
+        onThreadChange={onThreadChange}
+        loadFonts={false}
+      />,
+      fetchFn,
+    );
+    await waitFor(() =>
+      expect(container.querySelector('.poolse-conversation-shell__thread')).not.toBeNull(),
+    );
+    expect(onThreadChange).toHaveBeenCalledWith('m2');
+    await waitFor(() =>
+      expect(
+        container
+          .querySelector('.poolse-conversation-shell__thread [data-message-id="r1"]')
+          ?.classList.contains('poolse-message-row--highlight'),
+      ).toBe(true),
+    );
+  });
+});
+
 describe('<ConversationView> sender and avatar presses', () => {
   it('calls onSenderPress / onAvatarPress with the sender', async () => {
     const fetchFn = routes(() => jsonResponse({ data: page(1, 1) }));

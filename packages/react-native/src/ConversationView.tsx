@@ -209,6 +209,17 @@ export interface ConversationViewProps {
   focusMessageId?: Uuid | null;
   /** `focusMessageId` couldn't be found in this conversation. */
   onFocusMessageNotFound?: (messageId: Uuid) => void;
+  /**
+   * Open this thread's sheet from outside (a notification, a link, a
+   * search hit, a pin, a task): older pages load until the root is
+   * there, then the sheet opens. Pass a new object to open it again. A
+   * root that can't be found shows the `focusMessageId` notice and fires
+   * `onFocusMessageNotFound(rootId)`. `messageId` is accepted for parity
+   * with the web; the sheet opens at its newest replies. Needs `threads`.
+   */
+  openThread?: { rootId: Uuid; messageId?: Uuid | null } | null;
+  /** The thread sheet opened (`rootId`) or closed (`null`), by the user or through `openThread`. */
+  onThreadChange?: (rootId: Uuid | null) => void;
   /** Makes the sender label on other people's messages tappable. */
   onSenderPress?: (user: MessageUser) => void;
   /** Makes the avatar next to other people's messages tappable. */
@@ -365,6 +376,8 @@ export function ConversationView({
   onMarkedRead,
   onSent,
   focusMessageId = null,
+  openThread = null,
+  onThreadChange,
   onFocusMessageNotFound,
   onSenderPress,
   onAvatarPress,
@@ -701,6 +714,44 @@ export function ConversationView({
     return jumpTo(focusMessageId, true);
     // `loading` flips only while a conversation's first page loads.
   }, [focusMessageId, conversationId, loading, jumpTo]);
+
+  // `openThread`: load until the root is there, then open its sheet.
+  const [pendingThreadId, setPendingThreadId] = useState<Uuid | null>(null);
+  useEffect(() => {
+    setPendingThreadId(null);
+    if (!openThread || !threads || loading) return;
+    const { rootId } = openThread;
+    let current = true;
+    loadUntil(rootId)
+      .then((found) => {
+        if (!current) return;
+        if (found) setPendingThreadId(rootId);
+        else focusMiss(rootId, true);
+      })
+      .catch(() => {
+        if (current) focusMiss(rootId, true);
+      });
+    return () => {
+      current = false;
+    };
+    // `loading` flips only while a conversation's first page loads.
+  }, [openThread, threads, conversationId, loading, loadUntil, focusMiss]);
+  useEffect(() => {
+    if (!pendingThreadId) return;
+    const root = messages.find((m) => m.id === pendingThreadId);
+    if (!root) return;
+    setPendingThreadId(null);
+    setThreadRoot(root);
+  }, [pendingThreadId, messages]);
+  const onThreadChangeRef = useRef(onThreadChange);
+  onThreadChangeRef.current = onThreadChange;
+  const threadRootId = threadRoot?.id ?? null;
+  const threadReported = useRef<Uuid | null>(null);
+  useEffect(() => {
+    if (threadReported.current === threadRootId) return;
+    threadReported.current = threadRootId;
+    onThreadChangeRef.current?.(threadRootId);
+  }, [threadRootId]);
   useEffect(() => {
     if (!pendingFocusId) return;
     setPendingFocusId(null);

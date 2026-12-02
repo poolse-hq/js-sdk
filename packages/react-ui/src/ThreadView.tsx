@@ -29,6 +29,7 @@ import type { ChatDensity, ChatLayout, TimeFormat } from './layout.js';
 import { EmptyState } from './EmptyState.js';
 import { MessageRow } from './MessageRow.js';
 import { PoolseIcon } from './PoolseIcon.js';
+import { highlightRow } from './motion.js';
 
 export interface ThreadViewProps {
   conversationId: Uuid;
@@ -41,6 +42,12 @@ export interface ThreadViewProps {
   rootMessage: Message;
   /** Triggered when the user closes the pane (X button). */
   onClose?: () => void;
+  /**
+   * Scroll this reply into view and flash it once the replies are loaded
+   * (older ones load until it's there). A notification or link to a
+   * reply; `ConversationView`'s `openThread.messageId` sets it.
+   */
+  focusMessageId?: Uuid | null;
   /** Asked before a reply is deleted. Defaults to `window.confirm`; false keeps it. */
   confirmDelete?: (message: Message) => boolean | Promise<boolean>;
   /**
@@ -103,6 +110,7 @@ export function ThreadView({
   conversationId,
   rootMessage,
   onClose,
+  focusMessageId = null,
   renderMessage,
   layout,
   timeFormat,
@@ -203,6 +211,37 @@ export function ThreadView({
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [replies]);
+
+  // `focusMessageId`: page back until the reply is loaded, then flash it.
+  const focusDone = useRef<string | null>(null);
+  const focusPaging = useRef(false);
+  useEffect(() => {
+    if (!focusMessageId) {
+      focusDone.current = null;
+      return;
+    }
+    const key = `${rootMessage.id}:${focusMessageId}`;
+    if (focusDone.current === key || loading) return;
+    if (replies.some((r) => r.id === focusMessageId)) {
+      const el = listRef.current?.querySelector(`[data-message-id="${focusMessageId}"]`);
+      focusDone.current = key;
+      if (el instanceof HTMLElement) highlightRow(el);
+      return;
+    }
+    if (!hasMore) {
+      focusDone.current = key;
+      return;
+    }
+    if (focusPaging.current) return;
+    focusPaging.current = true;
+    void loadMore()
+      .catch(() => {
+        focusDone.current = key;
+      })
+      .finally(() => {
+        focusPaging.current = false;
+      });
+  }, [focusMessageId, rootMessage.id, replies, loading, hasMore, loadMore]);
 
   // Focus the close button on open; Esc inside the pane closes it. Esc
   // is heard on the pane itself, not the document, so a thread beside

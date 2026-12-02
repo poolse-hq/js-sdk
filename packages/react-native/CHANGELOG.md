@@ -8,6 +8,7 @@ versions follow [semver](https://semver.org).
 
 ### Added
 
+- `ConversationView` `openThread={{ rootId, messageId? }}` opens a thread's sheet from outside (notifications, links, search hits, pins, tasks) once older pages have loaded its root; `onThreadChange(rootId | null)` follows the sheet. `messageId` is accepted for parity with the web; the sheet opens at its newest replies.
 - Swipe both ways on a message (B012): right quote-replies (any message,
   yours included — it used to be left on your own), left reveals a tray with
   Reply in thread and, on your own messages, Edit / Delete (the same

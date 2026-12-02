@@ -9,3 +9,12 @@ export function prefersReducedMotion(): boolean {
     return false;
   }
 }
+
+/** Scroll a message row into view and flash it. */
+export function highlightRow(el: HTMLElement): void {
+  if (typeof el.scrollIntoView === 'function') {
+    el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+  }
+  el.classList.add('poolse-message-row--highlight');
+  setTimeout(() => el.classList.remove('poolse-message-row--highlight'), 1600);
+}
