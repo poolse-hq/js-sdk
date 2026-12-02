@@ -148,8 +148,15 @@ function toDevices(
   return out;
 }
 
-/** onAlone fires this long after the server's `alone_timeout_s`, so the server ends the call first. */
-const ALONE_SERVER_MARGIN_MS = 5000;
+/** Default `aloneGraceMs`: a hang-up race or an SFU blip is not the call ending. */
+const ALONE_GRACE_MS = 1500;
+
+/**
+ * With `aloneGraceMs: 'server'`, onAlone fires this long after the
+ * server's `alone_timeout_s`: more than the server's 5 s sweep plus its
+ * webhook, so the server's end (and its `alone` reason) comes first.
+ */
+const ALONE_SERVER_MARGIN_MS = 15_000;
 
 export class CallRoom {
   private readonly livekit: CheckedLiveKitModule;
@@ -157,8 +164,8 @@ export class CallRoom {
   private readonly startWithVideo: boolean;
   private readonly startMuted: boolean;
   private aloneGraceMs: number;
-  /** `aloneGraceMs` was passed: the server's `alone_timeout_s` doesn't override it. */
-  private readonly aloneGraceFixed: boolean;
+  /** `aloneGraceMs: 'server'`: follow the connection's `alone_timeout_s`. */
+  private readonly aloneFollowsServer: boolean;
 
   private facing: CameraFacing;
 
@@ -251,8 +258,8 @@ export class CallRoom {
     this.startMuted = opts.muted ?? false;
     this.republishOnPermission = opts.republishOnPermission ?? true;
     this.facing = opts.facing ?? 'user';
-    this.aloneGraceMs = opts.aloneGraceMs ?? 1500;
-    this.aloneGraceFixed = opts.aloneGraceMs !== undefined;
+    this.aloneFollowsServer = opts.aloneGraceMs === 'server';
+    this.aloneGraceMs = typeof opts.aloneGraceMs === 'number' ? opts.aloneGraceMs : ALONE_GRACE_MS;
     this.trackProcessors = opts.trackProcessors ?? null;
     this.noiseSuppression = opts.noiseSuppression ?? true;
     this.noiseSuppressionChanged = opts.noiseSuppression === false;
@@ -375,12 +382,20 @@ export class CallRoom {
       return false;
     }
 
-    // The server ends a call left with one person after its
-    // `alone_timeout_s` (reason `alone`); wait as long, so the server's
-    // end (and its reason) comes first and onAlone is the fallback.
-    const aloneS = connection.alone_timeout_s;
-    if (!this.aloneGraceFixed && typeof aloneS === 'number' && aloneS >= 0) {
-      this.aloneGraceMs = aloneS === 0 ? 0 : aloneS * 1000 + ALONE_SERVER_MARGIN_MS;
+    // Opted in (`aloneGraceMs: 'server'`): the server ends a call left
+    // with one person after its `alone_timeout_s` (reason `alone`); wait
+    // as long, so the server's end (and its reason) comes first and
+    // onAlone is the fallback. Not the default: a client that hangs up
+    // 1.5 s after the last peer left would otherwise sit alone for
+    // minutes after an update.
+    if (this.aloneFollowsServer) {
+      const aloneS = connection.alone_timeout_s;
+      this.aloneGraceMs =
+        typeof aloneS === 'number' && aloneS >= 0
+          ? aloneS === 0
+            ? 0
+            : aloneS * 1000 + ALONE_SERVER_MARGIN_MS
+          : ALONE_GRACE_MS;
     }
 
     const room = new this.livekit.Room({

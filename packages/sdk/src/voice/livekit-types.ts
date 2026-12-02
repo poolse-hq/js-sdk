@@ -257,8 +257,8 @@ export interface CallConnection {
   expires_at: number;
   /**
    * The install's `alone_timeout_s` (B007): the server ends a call or
-   * room after one person has been alone this long (`0` = never). When
-   * present and `aloneGraceMs` isn't set, `onAlone` waits as long.
+   * room after one person has been alone this long (`0` = never). With
+   * `aloneGraceMs: 'server'`, `onAlone` waits as long.
    */
   alone_timeout_s?: number | null;
 }
@@ -380,17 +380,22 @@ export interface CallRoomOptions {
   facing?: CameraFacing;
   /**
    * How long the last participant may sit alone before the call is
-   * declared over, in milliseconds. Defaults to the server's
-   * `alone_timeout_s` when the connection carries it (B007: the server
-   * ends the call then, with reason `alone`), else 1500. Pass `0` to
+   * declared over, in milliseconds. Defaults to 1500. Pass `0` to
    * disable and keep the call open indefinitely.
+   *
+   * `'server'`: follow the install's `alone_timeout_s` from the
+   * connection (B007: the server ends the call then, with reason
+   * `alone`, and onAlone fires 15 s later as a fallback; `0` = never).
+   * Use it when you want the server's end and its "Ended: everyone else
+   * left" wording rather than leaving by yourself after a moment. With
+   * an older server that sends no `alone_timeout_s`, 1500 applies.
    *
    * The delay is not cosmetic. Two people hanging up within a frame of
    * each other, or an SFU reconnect that briefly empties the roster,
    * would both otherwise trip an immediate check — and a call that ends
    * itself during a half-second blip is worse than one that lingers.
    */
-  aloneGraceMs?: number;
+  aloneGraceMs?: number | 'server';
   /**
    * Republish the microphone and camera (as they were wanted) by itself
    * when the SFU gives back publish permission — after the user accepts

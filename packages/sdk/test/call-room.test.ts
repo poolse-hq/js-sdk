@@ -988,7 +988,25 @@ describe('CallRoom alone timeout from the server (B007)', () => {
     h.handlers.get('participantDisconnected')?.();
   }
 
-  it("waits for the server's alone_timeout_s when the connection carries it (B007)", async () => {
+  it("aloneGraceMs: 'server' waits for the server's alone_timeout_s + 15 s (B007)", async () => {
+    const h = harness();
+    const room = new CallRoom({
+      livekit: h.module,
+      tokenProvider: async () => ({ ...CONNECTION, alone_timeout_s: 180 }),
+      aloneGraceMs: 'server',
+    });
+    await room.join();
+    const alone = vi.fn();
+    room.onAlone(alone);
+    arrive(h, 'u-bob');
+    depart(h, 'u-bob');
+    vi.advanceTimersByTime(194_000);
+    expect(alone).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1_000);
+    expect(alone).toHaveBeenCalledTimes(1);
+  });
+
+  it('the default stays 1.5 s even when the server sends alone_timeout_s (SDK-1)', async () => {
     const h = harness();
     const room = new CallRoom({
       livekit: h.module,
@@ -999,18 +1017,16 @@ describe('CallRoom alone timeout from the server (B007)', () => {
     room.onAlone(alone);
     arrive(h, 'u-bob');
     depart(h, 'u-bob');
-    vi.advanceTimersByTime(180_000);
-    expect(alone).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(5_000);
+    vi.advanceTimersByTime(1500);
     expect(alone).toHaveBeenCalledTimes(1);
   });
 
-  it('an explicit aloneGraceMs wins over the server, and 0 from the server means never', async () => {
+  it("'server' without alone_timeout_s (older server) is 1.5 s; 0 from the server means never", async () => {
     const h = harness();
     const room = new CallRoom({
       livekit: h.module,
-      tokenProvider: async () => ({ ...CONNECTION, alone_timeout_s: 180 }),
-      aloneGraceMs: 1500,
+      tokenProvider: async () => ({ ...CONNECTION }),
+      aloneGraceMs: 'server',
     });
     await room.join();
     const alone = vi.fn();
@@ -1024,6 +1040,7 @@ describe('CallRoom alone timeout from the server (B007)', () => {
     const never = new CallRoom({
       livekit: h2.module,
       tokenProvider: async () => ({ ...CONNECTION, alone_timeout_s: 0 }),
+      aloneGraceMs: 'server',
     });
     await never.join();
     const alone2 = vi.fn();

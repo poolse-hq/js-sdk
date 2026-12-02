@@ -38,9 +38,11 @@ export interface UseCallRoomOptions {
   /**
    * How long the last participant may sit alone before {@link
    * UseCallRoom.alone} turns true, in milliseconds. Defaults to 1500.
-   * Pass `0` to never report it.
+   * Pass `0` to never report it. `'server'`: follow the install's
+   * `alone_timeout_s` (+15 s), so the server ends the call first with
+   * reason `alone` (see `CallRoomOptions.aloneGraceMs`).
    */
-  aloneGraceMs?: number;
+  aloneGraceMs?: number | 'server';
   /**
    * Bring the microphone and camera back by themselves when publish
    * permission returns (after accepting recording consent). Defaults to

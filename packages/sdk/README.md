@@ -557,6 +557,9 @@ featuresFromAppEvent(evt); // the new map from workspace:updated {kind: "feature
 
 // Calls: the server ends a call left with one person (reason `alone`).
 callEndReasonText('alone'); // 'Ended: everyone else left'
+// CallRoom's onAlone still fires 1.5 s after the last peer left; opt into
+// the server's end (alone_timeout_s + 15 s fallback) with:
+chat.call(conversationId, { livekit, aloneGraceMs: 'server' });
 
 // Forum posts: status, titles, live `forum:post` events.
 forumStatusLabel('in_progress'); // 'In progress'
