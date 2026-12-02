@@ -152,9 +152,10 @@ class CallCoreRuntime(
     /**
      * With the server's `alone_timeout_s` (B007) the server ends the call
      * (reason `alone`); this core leaves by itself only this long after
-     * that, as a fallback.
+     * that, as a fallback. Longer than the server's 5 s sweep plus the
+     * webhook, so the server's end (and its `alone` reason) comes first.
      */
-    const val ALONE_SERVER_MARGIN_MS = 5_000L
+    const val ALONE_SERVER_MARGIN_MS = 15_000L
   }
 
   // ── inputs from adapters ────────────────────────────────────────────

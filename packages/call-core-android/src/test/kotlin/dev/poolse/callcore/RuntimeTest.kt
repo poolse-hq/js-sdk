@@ -255,8 +255,8 @@ class RuntimeTest {
     r.timers.fire("alone_probe")
     r.http.lastReconnectCb!!(HttpResult.Ok(bundle("c1")))
     assertEquals(Phase.ACTIVE, r.runtime.currentState().phase)
-    assertEquals(185_000L, r.timers.scheduled["alone_probe"]?.first)
-    r.timers.now += 185_000L
+    assertEquals(195_000L, r.timers.scheduled["alone_probe"]?.first)
+    r.timers.now += 195_000L
     r.timers.fire("alone_probe")
     r.http.lastReconnectCb!!(HttpResult.Gone)
     assertEquals(Phase.ENDED, r.runtime.currentState().phase)

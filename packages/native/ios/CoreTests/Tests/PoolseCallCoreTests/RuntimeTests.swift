@@ -365,8 +365,8 @@ final class RuntimeTests: XCTestCase {
     r.timers.fire("alone_probe")
     r.http.lastReconnectCb!(.ok(bundle("c1")))
     XCTAssertEqual(r.runtime.currentState().phase, .active)
-    XCTAssertEqual(r.timers.scheduled["alone_probe"]?.0, 185_000)
-    r.timers.now += 185_000
+    XCTAssertEqual(r.timers.scheduled["alone_probe"]?.0, 195_000)
+    r.timers.now += 195_000
     r.timers.fire("alone_probe")
     r.http.lastReconnectCb!(.gone)
     XCTAssertEqual(r.runtime.currentState().phase, .ended)

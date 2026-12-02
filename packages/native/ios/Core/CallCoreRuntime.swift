@@ -42,7 +42,9 @@ public final class CallCoreRuntime {
   public static let ALONE_RINGING_RECHECK_MS: Int64 = 5_000
   /// With the server's `alone_timeout_s` (B007) the server ends the call (reason
   /// `alone`); this core leaves by itself only this long after that, as a fallback.
-  public static let ALONE_SERVER_MARGIN_MS: Int64 = 5_000
+  /// Longer than the server's 5 s sweep plus the webhook, so the server's end
+  /// (and its `alone` reason) comes first.
+  public static let ALONE_SERVER_MARGIN_MS: Int64 = 15_000
 
   private let http: HttpPort
   private let media: MediaPort
