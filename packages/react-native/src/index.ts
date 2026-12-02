@@ -31,6 +31,7 @@ export { GroupDetailsSheet, type GroupDetailsSheetProps } from './GroupDetailsSh
 // ── Pieces of the chat surface ────────────────────────────────
 export { MessageBubble, type MessageBubbleProps } from './MessageBubble.js';
 export { MessageRow, type MessageRowProps, type MessageUser } from './MessageRow.js';
+export type { MessageSwipeAction, MessageSwipeActions } from './internal/swipe.js';
 export type {
   ChatDensity,
   ChatLayout,

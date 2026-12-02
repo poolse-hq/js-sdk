@@ -112,6 +112,12 @@ original.
   own entries after the built-in ones (`danger` ones just above Delete).
   Deleting asks first: a native "Delete message?" alert, or your own
   `confirmDelete={(msg) => boolean | Promise<boolean>}`.
+- **Swipe.** In the `bubbles` layout, swipe a message right to quote-reply
+  and left for a small tray: Reply in thread, plus Edit / Delete on your
+  own messages. `swipeActions={{ right, left }}` (`ConversationView`,
+  `ThreadView`, `MessageRow`) sets each side to `'quote'`, `'thread'`,
+  `'actions'` or `'none'` (defaults `right: 'quote'`, `left: 'actions'`);
+  `swipeActions={false}` turns swiping off.
 - **New messages.** A "New messages" line sits above the first message that
   was unread when the conversation opened; while it is off screen a pill jumps
   to it, loading older pages as needed. `newMessagesDivider={false}` turns

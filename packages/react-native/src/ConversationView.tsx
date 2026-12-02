@@ -70,6 +70,7 @@ import { alertConfirmDelete } from './internal/alertConfirmDelete.js';
 import { confirmThenDelete, type ConfirmDelete } from './internal/confirmDelete.js';
 import { MessageList, type MessageListItem } from './MessageList.js';
 import { MessageRow, type MessageUser } from './MessageRow.js';
+import type { MessageSwipeActions } from './internal/swipe.js';
 import { NewMessagesDivider } from './NewMessagesDivider.js';
 import { PoolseIcon } from './primitives/PoolseIcon.js';
 import { ThreadView } from './ThreadView.js';
@@ -331,6 +332,14 @@ export interface ConversationViewProps {
    * to a native "Delete message?" alert. Also used in the thread sheet.
    */
   confirmDelete?: ConfirmDelete;
+  /**
+   * What swiping a message does (`bubbles` layout), here and in the
+   * thread sheet: `{ right?, left? }`, each `'quote'`, `'thread'`,
+   * `'actions'` or `'none'`. Defaults to `{ right: 'quote', left: 'actions' }`
+   * — swipe right to quote-reply, left for Reply in thread / Edit / Delete.
+   * `false` turns swiping off.
+   */
+  swipeActions?: MessageSwipeActions | false;
 }
 
 export function ConversationView({
@@ -391,6 +400,7 @@ export function ConversationView({
   beforeSend,
   extraActions,
   confirmDelete = alertConfirmDelete,
+  swipeActions,
 }: ConversationViewProps) {
   const theme = useTheme();
   const chat = usePoolse();
@@ -873,6 +883,7 @@ export function ConversationView({
           {...(canEdit ? { onStartEdit: () => setEditingId(msg.id) } : {})}
           onDelete={() => void confirmThenDelete(msg, confirmDelete, deleteMsg)}
           {...(extraActions ? { extraActions: extraActions(msg) } : {})}
+          {...(swipeActions !== undefined ? { swipeActions } : {})}
           {...(threads ? { onOpenThread: () => setThreadRoot(msg) } : {})}
           {...(canQuote && !tombstone ? { onQuote: () => setReplyingTo(msg) } : {})}
           onQuotedClick={onQuotedClick}
@@ -916,6 +927,7 @@ export function ConversationView({
       deleteMsg,
       confirmDelete,
       extraActions,
+      swipeActions,
       labelFor,
       avatarFor,
       showSenderLabels,
@@ -1296,6 +1308,7 @@ export function ConversationView({
               {...(appComposerProps ? { composerProps: appComposerProps } : {})}
               {...(beforeSend ? { beforeSend } : {})}
               {...(extraActions ? { extraActions } : {})}
+              {...(swipeActions !== undefined ? { swipeActions } : {})}
               {...(maxFileSize !== undefined ? { maxFileSize } : {})}
               {...(acceptedFileTypes ? { acceptedFileTypes } : {})}
             />

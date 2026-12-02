@@ -6,6 +6,17 @@ versions follow [semver](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- Swipe both ways on a message (B012): right quote-replies (any message,
+  yours included — it used to be left on your own), left reveals a tray with
+  Reply in thread and, on your own messages, Edit / Delete (the same
+  handlers as the long-press sheet; Delete still asks first). New
+  `swipeActions?: { right?, left? } | false` on `ConversationView`,
+  `ThreadView` and `MessageRow`, each side `'quote' | 'thread' | 'actions' |
+'none'` (defaults `right: 'quote'`, `left: 'actions'`); types
+  `MessageSwipeAction`, `MessageSwipeActions` exported. Bubbles layout only.
+
 ### Changed
 
 - `MessageActions` (the long-press sheet) is ordered like desktop (B026):

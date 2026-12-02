@@ -1,6 +1,6 @@
 import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import type { Message, Uuid } from '@poolse/sdk';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 // Static import — Metro's bundle graph can only trace literal
 // `import` / `require` calls. See ./internal/markdown.ts for the
 // full reasoning. `expo-clipboard` is a required peer dep; consumers
@@ -25,12 +25,27 @@ import {
 } from './layout.js';
 import { MessageActions, type MessageExtraAction } from './MessageActions.js';
 import { MessageBubble, type BubbleGroupPosition } from './MessageBubble.js';
-import { PoolseIcon } from './primitives/PoolseIcon.js';
+import { PoolseIcon, type IconName } from './primitives/PoolseIcon.js';
 import { ReactionChips } from './Reactions.js';
 import { messageA11yLabel } from './internal/a11y.js';
 import { SendStatus } from './SendStatus.js';
 import { ThreadSummary } from './ThreadSummary.js';
 import { ignoreRolledBack } from './internal/errors.js';
+import {
+  isSwipeStart,
+  resolveSwipeActions,
+  swipeOffset,
+  swipeReleaseAction,
+  trayClosed,
+  trayOpened,
+  SWIPE_THRESHOLD,
+  type MessageSwipeAction,
+  type MessageSwipeActions,
+  type SwipeTrayAction,
+  type ResolvedSwipe,
+} from './internal/swipe.js';
+
+type ResolvedAction = NonNullable<ResolvedSwipe['right']>;
 import { useTheme } from './theme/PoolseTheme.js';
 import {
   callLogDisplayFor,
@@ -43,9 +58,18 @@ import {
   useUser,
 } from '@poolse/react';
 
-// Swipe-to-reply triggers at this much horizontal pull. iOS / WhatsApp
-// use 50–60px; the lower bound feels lighter for one-handed thumb use.
-const SWIPE_REPLY_THRESHOLD = 50;
+// Swipes trigger at SWIPE_THRESHOLD (50px) of horizontal pull. iOS /
+// WhatsApp use 50–60px; the lower bound feels lighter for one-handed use.
+const SWIPE_ICON: Record<Exclude<MessageSwipeAction, 'none'>, IconName> = {
+  quote: 'reply',
+  thread: 'messages',
+  actions: 'more-h',
+};
+const TRAY_BUTTON: Record<SwipeTrayAction, { icon: IconName; label: string }> = {
+  thread: { icon: 'messages', label: 'Reply in thread' },
+  edit: { icon: 'edit', label: 'Edit' },
+  delete: { icon: 'trash', label: 'Delete' },
+};
 
 /** Who sent a message — what `onSenderPress` / `onAvatarPress` receive. */
 export interface MessageUser {
@@ -145,6 +169,15 @@ export interface MessageRowProps {
   onRetrySend?: () => void;
   /** Unsent message: the Delete under it. */
   onDiscardSend?: () => void;
+  /**
+   * What swiping the bubble does (`bubbles` layout): `right` defaults to
+   * `'quote'` (quote-reply), `left` to `'actions'` (a tray with Reply in
+   * thread, and Edit / Delete on your own messages). Each is `'quote'`,
+   * `'thread'`, `'actions'` or `'none'`; `false` turns swiping off. A
+   * direction does nothing when its handler is missing (`onQuote`,
+   * `onOpenThread`, `onStartEdit` / `onDelete`).
+   */
+  swipeActions?: MessageSwipeActions | false;
 }
 
 /**
@@ -329,6 +362,7 @@ function BubbleMessageRow({
   onRetrySend,
   onDiscardSend,
   extraActions,
+  swipeActions,
 }: MessageRowProps) {
   const theme = useTheme();
   const isSelf = meId !== null && msg.sender_id === meId;
@@ -352,13 +386,57 @@ function BubbleMessageRow({
     ...(msg.reactions ? { initialReactions: msg.reactions } : {}),
   });
 
-  // Swipe-to-reply state. The bubble's translateX is driven by a pan
-  // gesture; when the user releases past SWIPE_REPLY_THRESHOLD we fire
-  // onQuote (which the parent wires to setReplyingTo on the composer).
+  // Swipe state. The bubble's translateX is driven by a pan gesture;
+  // on release past SWIPE_THRESHOLD the direction's action runs (quote
+  // → the parent's setReplyingTo on the composer, thread, or the tray).
   // Animation runs on the JS thread because we need to read the value
   // synchronously on release — native driver would prevent that.
   const translateX = useRef(new Animated.Value(0)).current;
-  const swipeEnabled = quotations && !!onQuote && !isEditing && !tombstone;
+  // Only whether each handler exists matters here (they are new
+  // closures every render; the release reads the latest through a ref).
+  const swipeOff = isEditing || tombstone || swipeActions === false;
+  const swipeRight = swipeActions ? swipeActions.right : undefined;
+  const swipeLeft = swipeActions ? swipeActions.left : undefined;
+  const canQuote = !swipeOff && quotations && !!onQuote;
+  const canThread = !swipeOff && threads && !!onOpenThread;
+  const canEdit = !swipeOff && actions && isSelf && !!onStartEdit;
+  const canDelete = !swipeOff && actions && isSelf && !!onDelete;
+  const swipe = useMemo(
+    () =>
+      resolveSwipeActions(
+        {
+          ...(swipeRight ? { right: swipeRight } : {}),
+          ...(swipeLeft ? { left: swipeLeft } : {}),
+        },
+        { canQuote, canThread, canEdit, canDelete },
+      ),
+    [swipeRight, swipeLeft, canQuote, canThread, canEdit, canDelete],
+  );
+  const swipeEnabled = !!swipe.right || !!swipe.left;
+
+  const [trayOpen, setTrayOpen] = useState(false);
+  const closeTray = useCallback(() => setTrayOpen(false), []);
+  useEffect(() => {
+    if (!trayOpen) return;
+    trayOpened(closeTray);
+    return () => trayClosed(closeTray);
+  }, [trayOpen, closeTray]);
+  useEffect(() => {
+    if (swipe.tray.length === 0) setTrayOpen(false);
+  }, [swipe.tray.length]);
+
+  const runSwipe = useRef<(action: ResolvedAction) => void>(() => undefined);
+  runSwipe.current = (action) => {
+    if (action === 'quote') {
+      setTrayOpen(false);
+      onQuote?.();
+    } else if (action === 'thread') {
+      setTrayOpen(false);
+      onOpenThread?.();
+    } else if (action === 'actions') {
+      setTrayOpen((open) => !open);
+    }
+  };
 
   const panResponder = useMemo(
     () =>
@@ -369,46 +447,21 @@ function BubbleMessageRow({
         // Capture-phase claim: we intercept the gesture BEFORE the
         // child Pressable as soon as the move shows clear horizontal
         // intent. Without capture-phase, the Pressable's touch handling
-        // wins first and the pan never starts (this is why self-bubble
-        // left swipes felt totally dead — the Pressable was attached
-        // to a touch that started with the user's finger over the
-        // bubble center, and we never got a turn).
+        // wins first and the pan never starts.
         onMoveShouldSetPanResponder: () => false,
-        onMoveShouldSetPanResponderCapture: (_, g) => {
-          if (!swipeEnabled) return false;
-          // 4px is plenty to disambiguate from an accidental jitter
-          // during a tap. `dx > dy` (not `dx > dy * 2`) so a slightly
-          // diagonal pull still counts as horizontal — the user isn't
-          // going to hold their finger to a perfect axis.
-          return Math.abs(g.dx) > 4 && Math.abs(g.dx) > Math.abs(g.dy);
-        },
+        onMoveShouldSetPanResponderCapture: (_, g) => isSwipeStart(g.dx, g.dy, swipe),
         // Don't surrender the gesture mid-swipe (e.g. parent FlatList
         // asking for it back) — once we're translating the bubble we
         // hold on until release.
         onPanResponderTerminationRequest: () => false,
         // 1:1 finger-follow up to the threshold, then square-root
         // damping past it so the bubble never slides off-screen.
-        // Matches iMessage / WhatsApp — feels weightless during the
-        // committed range and stiffens once you've already triggered.
         onPanResponderMove: (_, g) => {
-          const dx = isSelf ? Math.min(0, g.dx) : Math.max(0, g.dx);
-          const abs = Math.abs(dx);
-          let translated: number;
-          if (abs <= SWIPE_REPLY_THRESHOLD) {
-            translated = dx;
-          } else {
-            const excess = abs - SWIPE_REPLY_THRESHOLD;
-            const dampened = SWIPE_REPLY_THRESHOLD + Math.sqrt(excess * 6);
-            translated = dx < 0 ? -dampened : dampened;
-          }
-          translateX.setValue(translated);
+          translateX.setValue(swipeOffset(g.dx, swipe));
         },
         onPanResponderRelease: (_, g) => {
-          // Only the direction the bubble moved counts: towards the
-          // centre (right for theirs, left for yours), as in Move.
-          const dx = isSelf ? Math.min(0, g.dx) : Math.max(0, g.dx);
-          const past = Math.abs(dx) >= SWIPE_REPLY_THRESHOLD;
-          if (past && onQuote) onQuote();
+          const action = swipeReleaseAction(g.dx, swipe);
+          if (action) runSwipe.current(action);
           Animated.spring(translateX, {
             toValue: 0,
             useNativeDriver: false,
@@ -425,24 +478,38 @@ function BubbleMessageRow({
           }).start();
         },
       }),
-    [swipeEnabled, isSelf, onQuote, translateX],
+    [swipe, translateX],
   );
 
-  // Reply icon fades + scales in as the bubble drags past ~half the
-  // threshold. Sits on the SAME side the swipe is coming FROM (so
-  // it's revealed behind the bubble as the bubble slides away).
-  const replyIconOpacity = translateX.interpolate({
-    inputRange: isSelf
-      ? [-SWIPE_REPLY_THRESHOLD, -SWIPE_REPLY_THRESHOLD / 2, 0]
-      : [0, SWIPE_REPLY_THRESHOLD / 2, SWIPE_REPLY_THRESHOLD],
-    outputRange: isSelf ? [1, 0.3, 0] : [0, 0.3, 1],
+  // The hint icons fade + scale in as the bubble drags past ~half the
+  // threshold, on the side the bubble moves away from.
+  const rightHintOpacity = translateX.interpolate({
+    inputRange: [0, SWIPE_THRESHOLD / 2, SWIPE_THRESHOLD],
+    outputRange: [0, 0.3, 1],
     extrapolate: 'clamp',
   });
-  const replyIconScale = translateX.interpolate({
-    inputRange: isSelf ? [-SWIPE_REPLY_THRESHOLD, 0] : [0, SWIPE_REPLY_THRESHOLD],
-    outputRange: isSelf ? [1, 0.5] : [0.5, 1],
+  const rightHintScale = translateX.interpolate({
+    inputRange: [0, SWIPE_THRESHOLD],
+    outputRange: [0.5, 1],
     extrapolate: 'clamp',
   });
+  const leftHintOpacity = translateX.interpolate({
+    inputRange: [-SWIPE_THRESHOLD, -SWIPE_THRESHOLD / 2, 0],
+    outputRange: [1, 0.3, 0],
+    extrapolate: 'clamp',
+  });
+  const leftHintScale = translateX.interpolate({
+    inputRange: [-SWIPE_THRESHOLD, 0],
+    outputRange: [1, 0.5],
+    extrapolate: 'clamp',
+  });
+
+  const trayPress = (a: SwipeTrayAction) => {
+    setTrayOpen(false);
+    if (a === 'thread') onOpenThread?.();
+    else if (a === 'edit') onStartEdit?.();
+    else onDelete?.();
+  };
 
   const showAvatarSlot = showAvatar && !isSelf;
   const showAvatarRender =
@@ -516,20 +583,37 @@ function BubbleMessageRow({
       ) : null}
 
       <View style={styles.bubbleCol}>
-        {swipeEnabled ? (
+        {swipe.right ? (
+          // Swiping right: the bubble moves right, the hint shows on its left.
           <Animated.View
             pointerEvents="none"
             style={[
               styles.replyHint,
-              isSelf ? styles.replyHintRight : styles.replyHintLeft,
+              styles.replyHintLeft,
               {
-                opacity: replyIconOpacity,
-                transform: [{ scale: replyIconScale }],
+                opacity: rightHintOpacity,
+                transform: [{ scale: rightHintScale }],
                 backgroundColor: theme.colors.surfaceAlt,
               },
             ]}
           >
-            <PoolseIcon name="reply" size={16} color={theme.colors.accent} />
+            <PoolseIcon name={SWIPE_ICON[swipe.right]} size={16} color={theme.colors.accent} />
+          </Animated.View>
+        ) : null}
+        {swipe.left ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.replyHint,
+              styles.replyHintRight,
+              {
+                opacity: leftHintOpacity,
+                transform: [{ scale: leftHintScale }],
+                backgroundColor: theme.colors.surfaceAlt,
+              },
+            ]}
+          >
+            <PoolseIcon name={SWIPE_ICON[swipe.left]} size={16} color={theme.colors.accent} />
           </Animated.View>
         ) : null}
 
@@ -538,7 +622,9 @@ function BubbleMessageRow({
           style={{ transform: [{ translateX }] }}
         >
           <Pressable
+            {...(trayOpen ? { onPress: () => setTrayOpen(false) } : {})}
             onLongPress={() => {
+              setTrayOpen(false);
               if (!actions || tombstone) return;
               setActionsOpen(true);
             }}
@@ -623,6 +709,30 @@ function BubbleMessageRow({
           ) : null,
         )}
       </View>
+
+      {trayOpen && swipe.tray.length > 0 ? (
+        // In the row's flow (not absolute) so the buttons stay tappable
+        // on Android and never land off-screen, whatever the bubble's width.
+        <View style={styles.tray}>
+          {swipe.tray.map((a) => (
+            <Pressable
+              key={a}
+              onPress={() => trayPress(a)}
+              style={[styles.trayBtn, { backgroundColor: theme.colors.surfaceAlt }]}
+              hitSlop={4}
+              accessibilityRole="button"
+              accessibilityLabel={TRAY_BUTTON[a].label}
+            >
+              <PoolseIcon
+                name={TRAY_BUTTON[a].icon}
+                size={16}
+                color={a === 'delete' ? theme.colors.danger : theme.colors.textMuted}
+                label={null}
+              />
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
 
       {renderSlot(
         slots?.actions,
@@ -710,5 +820,19 @@ const styles = StyleSheet.create({
   },
   reactionsRow: {
     marginTop: 2,
+  },
+  tray: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'center',
+    gap: 6,
+    marginLeft: 8,
+  },
+  trayBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

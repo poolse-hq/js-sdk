@@ -26,6 +26,7 @@ import { alertConfirmDelete } from './internal/alertConfirmDelete.js';
 import { confirmThenDelete, type ConfirmDelete } from './internal/confirmDelete.js';
 import { MessageList } from './MessageList.js';
 import { MessageRow } from './MessageRow.js';
+import type { MessageSwipeActions } from './internal/swipe.js';
 import { PoolseIcon } from './primitives/PoolseIcon.js';
 import { EDGE_TO_EDGE_MODAL } from './internal/edgeToEdge.js';
 import { useSafeInsets } from './internal/safeArea.js';
@@ -66,6 +67,11 @@ export interface ThreadViewProps {
   extraActions?: (msg: Message) => readonly MessageExtraAction[];
   /** Asked before a reply is deleted. Defaults to a native "Delete message?" alert. */
   confirmDelete?: ConfirmDelete;
+  /**
+   * What swiping a reply does, as `ConversationView`'s `swipeActions`. In
+   * the sheet only `'actions'` (Edit / Delete on your own replies) applies.
+   */
+  swipeActions?: MessageSwipeActions | false;
   /** Largest attachment accepted, in bytes, as `ConversationView`'s. */
   maxFileSize?: number;
   /** Accepted attachment types, as `ConversationView`'s `acceptedFileTypes`. */
@@ -80,6 +86,7 @@ type ThreadHooks = Pick<
   | 'beforeSend'
   | 'extraActions'
   | 'confirmDelete'
+  | 'swipeActions'
   | 'maxFileSize'
   | 'acceptedFileTypes'
 >;
@@ -239,6 +246,7 @@ function ThreadSheet({
             void confirmThenDelete(msg, hooks.confirmDelete ?? alertConfirmDelete, deleteReply)
           }
           {...(hooks.extraActions ? { extraActions: hooks.extraActions(msg) } : {})}
+          {...(hooks.swipeActions !== undefined ? { swipeActions: hooks.swipeActions } : {})}
           {...(labelFor ? { labelFor } : {})}
           {...(avatarFor ? { avatarFor } : {})}
           {...(layout ? { layout } : {})}
