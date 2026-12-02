@@ -47,9 +47,11 @@ interface UseThreadState {
 
 export interface UseThreadOptions {
   /**
-   * Mark the thread read while it is shown: once the replies load and
-   * whenever a new reply arrives. For thread views; leave it off for a
-   * hook that only previews a thread. Default false.
+   * Mark the thread read while it is shown: once the replies load, again
+   * `THREAD_READ_DEBOUNCE_MS` (0.8 s) after new replies settle, and on
+   * close (unmount, `markRead` off, another root) when a mark is still
+   * pending or failed. For thread views; leave it off for a hook that
+   * only previews a thread. Default false.
    */
   markRead?: boolean;
 }
@@ -59,6 +61,9 @@ export interface UseThreadOptions {
 // avoiding pagination keeps the UX simple. `loadMore` remains as an
 // escape hatch in case a thread does exceed this on the rare day.
 const PAGE_SIZE = 500;
+
+/** With `markRead`, a burst of replies is marked read this long after it settles. */
+export const THREAD_READ_DEBOUNCE_MS = 800;
 
 /**
  * Thread view rooted at `rootMessageId`. Loads replies oldest-first
@@ -276,15 +281,61 @@ export function useThread(
     [chat, conversationId, rootMessageId],
   );
 
-  // Shown: read up to the newest reply, again when one arrives.
+  // Shown: read up to the newest reply at once, again THREAD_READ_DEBOUNCE_MS
+  // after a burst of replies settles, and on close (a pending or failed
+  // mark is sent then). Only replies the server has: an own reply still
+  // on its way (optimistic, sequence MAX_SAFE_INTEGER) isn't in the
+  // thread yet, and its echo carries the same id.
   const autoRead = opts.markRead ?? false;
-  const newestId = replies.length > 0 ? replies[replies.length - 1]!.id : null;
+  let newestId: Uuid | null = null;
+  for (let i = replies.length - 1; i >= 0; i--) {
+    if (replies[i]!.sequence !== Number.MAX_SAFE_INTEGER) {
+      newestId = replies[i]!.id;
+      break;
+    }
+  }
+  // The newest reply marked read on the server; undefined until the first mark.
+  const markedRef = useRef<string | undefined>(undefined);
+  // What the last commit showed (set in an effect, so the close cleanup
+  // below still sees the thread being closed, not the next one).
+  const newestRef = useRef<Uuid | null>(null);
+  const canMarkRef = useRef(false);
+  useEffect(() => {
+    newestRef.current = newestId;
+    canMarkRef.current = autoRead && !loading && !error;
+  });
+  const markNewest = useCallback(
+    (target: Uuid | null) => {
+      void markRead(target ?? undefined)
+        .then(() => {
+          markedRef.current = target ?? '';
+        })
+        .catch(() => {
+          // Retried with the next reply, on close, or the next time it opens.
+        });
+    },
+    [markRead],
+  );
   useEffect(() => {
     if (!autoRead || loading || error) return;
-    void markRead(newestId ?? undefined).catch(() => {
-      // Retried with the next reply or the next time the thread opens.
-    });
-  }, [autoRead, loading, error, newestId, markRead]);
+    if (markedRef.current === (newestId ?? '')) return;
+    if (markedRef.current === undefined) {
+      markNewest(newestId);
+      return;
+    }
+    const t = setTimeout(() => markNewest(newestId), THREAD_READ_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [autoRead, loading, error, newestId, markNewest]);
+  // Closed (unmounted, `markRead` off, another thread): send what's pending.
+  useEffect(() => {
+    if (!autoRead) return;
+    markedRef.current = undefined;
+    return () => {
+      if (!canMarkRef.current) return;
+      const target = newestRef.current;
+      if (markedRef.current !== (target ?? '')) markNewest(target);
+    };
+  }, [autoRead, rootMessageId, markNewest]);
 
   return {
     replies,

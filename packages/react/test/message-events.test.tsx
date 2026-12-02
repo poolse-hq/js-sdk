@@ -314,5 +314,25 @@ describe('thread read state (B021)', () => {
     rerender({ open: true });
     await waitFor(() => expect(root().thread_unread_count).toBe(0));
     expect(reads).toEqual(['r3']);
+
+    // While open: a burst of replies is marked once it settles.
+    const trigger = (id: string, seq: number) =>
+      act(() =>
+        (
+          result.current.chat.realtime.conversation('c-1') as unknown as Triggerable
+        ).channel.trigger(
+          'message:new',
+          msg(id, seq, { thread_root_id: 'root', reply_to_id: 'root', sender_id: 'u-2' }),
+        ),
+      );
+    trigger('r4', 5);
+    trigger('r5', 6);
+    expect(reads).toEqual(['r3']);
+    await waitFor(() => expect(reads).toEqual(['r3', 'r5']), { timeout: 2000 });
+
+    // Closed with a mark pending: sent on close.
+    trigger('r6', 7);
+    rerender({ open: false });
+    await waitFor(() => expect(reads).toEqual(['r3', 'r5', 'r6']));
   });
 });
