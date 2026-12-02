@@ -4,6 +4,12 @@ All notable changes to `@poolse/react-native` are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [semver](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+
+- `VoiceMessagePlayer`: play and pause are `PoolseIcon` icons (new names `play`, `pause`) instead of text glyphs (B004); the transcript line follows `transcriptStateOf` (failed / unavailable, never "Transcribing…" for ever) (B002).
+
 ## [3.11.0] - 2026-12-01
 
 ### Changed

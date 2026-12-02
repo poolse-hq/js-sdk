@@ -127,6 +127,37 @@ describe('useMessages: server events', () => {
     expect(byId(result, 'm1').reply_count).toBe(2);
   });
 
+  it('attachment:processed swaps the transcript state into the message', async () => {
+    const voice = {
+      id: 'a-1',
+      purpose: 'voice',
+      content_type: 'audio/webm',
+      transcript_status: 'pending',
+      transcript: null,
+    };
+    const fetchFn = routedFetch({
+      'GET /v1/me': () => jsonResponse(me),
+      'GET /v1/conversations/c-1/messages': () =>
+        jsonResponse({ data: [msg('m1', 1, { attachments: [voice] })] }),
+    });
+    const { result } = renderHookWithProvider(() => {
+      const chat = usePoolse();
+      return { chat, view: useMessages('c-1') };
+    }, fetchFn);
+    await waitFor(() => expect(result.current.view.loading).toBe(false));
+
+    emit(result, 'attachment:processed', {
+      cv: 1,
+      conversation_id: 'c-1',
+      message_id: 'm1',
+      attachment: { ...voice, transcript_status: 'failed', processing_status: 'failed' },
+    });
+    expect(byId(result, 'm1').attachments?.[0]).toMatchObject({
+      id: 'a-1',
+      transcript_status: 'failed',
+    });
+  });
+
   it('thread:updated sets the root summary', async () => {
     const { result } = render();
     await waitFor(() => expect(result.current.view.loading).toBe(false));

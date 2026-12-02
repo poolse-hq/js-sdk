@@ -1,5 +1,11 @@
 import type { Message, MessageCreateRequest, Uuid } from '@poolse/sdk';
-import { markQuoteDeleted, mergeMessage, safeUuid, toTombstone } from '@poolse/sdk';
+import {
+  markQuoteDeleted,
+  mergeMessage,
+  safeUuid,
+  toTombstone,
+  withProcessedAttachment,
+} from '@poolse/sdk';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePoolse } from './provider.js';
 
@@ -96,6 +102,13 @@ export function useThread(conversationId: Uuid, rootMessageId: Uuid): UseThreadS
       if (msg.thread_root_id !== rootMessageId) return;
       setReplies((prev) => prev.map((m) => (m.id === msg.id ? mergeMessage(m, msg) : m)));
     });
+    // A voice/video reply's transcript (or its failure).
+    const offProcessed = conv.onAttachmentProcessed((evt) => {
+      if (!evt?.attachment) return;
+      setReplies((prev) =>
+        prev.map((m) => (m.id === evt.message_id ? withProcessedAttachment(m, evt.attachment) : m)),
+      );
+    });
     // A deleted reply stays as its tombstone; quotes of it read "deleted".
     const offDeleted = conv.onMessageDeleted((evt) => {
       setReplies((prev) =>
@@ -111,6 +124,7 @@ export function useThread(conversationId: Uuid, rootMessageId: Uuid): UseThreadS
       cancelled = true;
       offNew();
       offUpdated();
+      offProcessed();
       offDeleted();
     };
   }, [chat, conversationId, rootMessageId]);

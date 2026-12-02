@@ -139,6 +139,10 @@ export const ICONS = {
     vb: '0 0 24 24',
     d: '<circle cx="12" cy="5.4" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="18.6" r="1.6" fill="currentColor" stroke="none"/>',
   },
+  pause: {
+    vb: '0 0 24 24',
+    d: '<rect x="6" y="4.5" width="4" height="15" rx="1.2" fill="currentColor" stroke="none"/><rect x="14" y="4.5" width="4" height="15" rx="1.2" fill="currentColor" stroke="none"/>',
+  },
   phone: {
     vb: '0 0 24 24',
     d: '<path d="M6.6 3.5h3l1.5 3.7-1.9 1.4a12.5 12.5 0 0 0 6.2 6.2l1.4-1.9 3.7 1.5v3a2 2 0 0 1-2.2 2A16.8 16.8 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z"/>',
@@ -154,6 +158,10 @@ export const ICONS = {
   pin: {
     vb: '0 0 24 24',
     d: '<path d="M9 3.4h6v1.8l-1 5.6 3 3.2H7l3-3.2-1-5.6V3.4Z"/><path d="M12 17v3.6"/>',
+  },
+  play: {
+    vb: '0 0 24 24',
+    d: '<path d="M7.5 4.8v14.4a1 1 0 0 0 1.5.86l11.6-7.2a1 1 0 0 0 0-1.72L9 3.94a1 1 0 0 0-1.5.86Z" fill="currentColor" stroke="none"/>',
   },
   plus: {
     vb: '0 0 24 24',

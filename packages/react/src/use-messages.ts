@@ -6,6 +6,7 @@ import {
   mergeMessage,
   safeUuid,
   toTombstone,
+  withProcessedAttachment,
 } from '@poolse/sdk';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useConversationsStore, usePoolse } from './provider.js';
@@ -275,6 +276,15 @@ export function useMessages(conversationId: string): UseMessagesState {
       setMessages((prev) => patchById(prev, msg.id, (m) => mergeMessage(m, msg)));
     });
 
+    // A voice/video message's transcript (or its failure), a thumbnail:
+    // swapped into the message that holds the attachment.
+    const offProcessed = conv.onAttachmentProcessed((evt) => {
+      if (!evt?.attachment) return;
+      setMessages((prev) =>
+        patchById(prev, evt.message_id, (m) => withProcessedAttachment(m, evt.attachment)),
+      );
+    });
+
     const offDeleted = conv.onMessageDeleted((evt) => {
       setMessages((prev) => {
         // The thread the message was in: the event says (newer servers),
@@ -327,6 +337,7 @@ export function useMessages(conversationId: string): UseMessagesState {
       cancelled = true;
       offNew();
       offUpdated();
+      offProcessed();
       offDeleted();
       offThread();
       offStatus();

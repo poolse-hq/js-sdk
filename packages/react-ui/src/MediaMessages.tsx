@@ -10,7 +10,12 @@
 //     <VoiceMessagePlayer src={url} attachment={a} />
 
 import type { Attachment } from '@poolse/sdk';
-import { VIDEO_MESSAGE_MAX_MS, formatClock } from '@poolse/sdk';
+import {
+  VIDEO_MESSAGE_MAX_MS,
+  formatClock,
+  transcriptStateLabel,
+  transcriptStateOf,
+} from '@poolse/sdk';
 import { nextPlaybackRate, playbackRateLabel, waveformBars } from '@poolse/react';
 import { useEffect, useRef, useState } from 'react';
 import { PoolseIcon } from './PoolseIcon.js';
@@ -59,10 +64,17 @@ function usePlayback(ref: React.RefObject<HTMLMediaElement | null>) {
 function TranscriptBlock({ attachment }: { attachment?: Attachment | null }) {
   const [open, setOpen] = useState(false);
   if (!attachment) return null;
-  const status = attachment.transcript_status;
-  if (status === 'pending')
-    return <div className="poolse-media__transcript-status">Transcribing…</div>;
-  if (!attachment.transcript) return null;
+  // Pending, failed or unavailable: a line instead of the transcript,
+  // never "Transcribing…" for ever (B002).
+  const state = transcriptStateOf(attachment);
+  if (state !== 'ready') {
+    const label = transcriptStateLabel(state);
+    return label ? (
+      <div className={`poolse-media__transcript-status poolse-media__transcript-status--${state}`}>
+        {label}
+      </div>
+    ) : null;
+  }
   return (
     <div className="poolse-media__transcript">
       <button
@@ -109,7 +121,7 @@ export function VoiceMessagePlayer({
           onClick={p.toggle}
           aria-label={p.playing ? 'Pause' : 'Play voice message'}
         >
-          <span aria-hidden="true">{p.playing ? '❚❚' : '▶'}</span>
+          <PoolseIcon name={p.playing ? 'pause' : 'play'} size={16} label={null} />
         </button>
         <div
           className="poolse-voice__wave"

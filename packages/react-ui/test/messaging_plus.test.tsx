@@ -360,6 +360,24 @@ describe('media, emoji, actions', () => {
     expect(getByText('Hi Ana')).toBeTruthy();
   });
 
+  it('VoiceMessagePlayer draws play as an icon, and a failed transcript as failed (B002, B004)', () => {
+    const a = {
+      id: 'v',
+      duration_ms: 3_000,
+      transcript_status: 'failed',
+      transcript: null,
+      inserted_at: new Date().toISOString(),
+    } as unknown as Attachment;
+    const { getByLabelText, container } = render(
+      <VoiceMessagePlayer src="blob:x" attachment={a} />,
+    );
+    const play = getByLabelText('Play voice message');
+    expect(play.querySelector('svg')).toBeTruthy();
+    expect(play.textContent).toBe('');
+    expect(container.textContent).toContain('Transcript failed');
+    expect(container.textContent).not.toContain('Transcribing');
+  });
+
   it('EmojiGlyph renders a known custom emoji as an image', () => {
     const { container } = render(
       <CustomEmojiProvider emoji={[{ name: 'shipit', url: 'https://w/e/shipit.png' }]}>

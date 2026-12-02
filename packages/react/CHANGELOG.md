@@ -4,6 +4,12 @@ All notable changes to `@poolse/react` are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [semver](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+
+- `useMessages` and `useThread` apply `attachment:processed`: a voice or video message's transcript (or its failure), summary and thumbnail show up without a reload. (B002)
+
 ## [3.11.0] - 2026-12-01
 
 ### Added

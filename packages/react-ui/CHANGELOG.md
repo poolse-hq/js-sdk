@@ -4,6 +4,13 @@ All notable changes to `@poolse/react-ui` are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [semver](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+
+- `VoiceMessagePlayer`: play and pause are SVG icons (new `PoolseIcon` names `play` and `pause`) instead of the '▶' / '❚❚' text, which wrapped the two bars onto two lines on macOS. (B004)
+- `VoiceMessagePlayer` / `VideoMessagePlayer`: the transcript line follows `transcriptStateOf` — "Transcript failed" or "No transcript" instead of "Transcribing…" for ever. (B002)
+
 ## [3.11.0] - 2026-12-01
 
 ### Changed

@@ -19,6 +19,8 @@ import {
   pollPercentages,
   safeImageUrl,
   safeLinkUrl,
+  transcriptStateLabel,
+  transcriptStateOf,
   type Attachment,
   type Block,
   type BlockActionRequest,
@@ -902,9 +904,12 @@ function useRate(player: MediaPlayback) {
 function Transcript({ attachment, theme }: { attachment?: Attachment | null; theme: Theme }) {
   const [open, setOpen] = useState(false);
   if (!attachment) return null;
-  if (attachment.transcript_status === 'pending')
-    return <Text style={[s.meta, { color: theme.colors.textSubtle }]}>Transcribing…</Text>;
-  if (!attachment.transcript) return null;
+  // Pending, failed or unavailable: a line, never "Transcribing…" for ever (B002).
+  const state = transcriptStateOf(attachment);
+  if (state !== 'ready') {
+    const label = transcriptStateLabel(state);
+    return label ? <Text style={[s.meta, { color: theme.colors.textSubtle }]}>{label}</Text> : null;
+  }
   return (
     <View>
       <Pressable
@@ -943,9 +948,12 @@ export function VoiceMessagePlayer({ player, attachment, waveform }: VoiceMessag
           accessibilityLabel={player.playing ? 'Pause' : 'Play voice message'}
           style={[s.play, { backgroundColor: theme.colors.accent }]}
         >
-          <Text style={{ color: theme.colors.accentText, fontSize: 12 }}>
-            {player.playing ? '❚❚' : '▶'}
-          </Text>
+          <PoolseIcon
+            name={player.playing ? 'pause' : 'play'}
+            size={16}
+            color={theme.colors.accentText}
+            label={null}
+          />
         </Pressable>
         <Pressable
           style={[s.wave, s.flex]}

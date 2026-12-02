@@ -14,6 +14,10 @@ All notable changes to `@poolse/sdk` are documented here. Format follows
   found — someone who just joined is often asked for before the app's
   directory knows them and used to stay "Unknown user". (B001)
 
+### Added
+
+- `transcriptStateOf(attachment)` → `'ready' | 'pending' | 'failed' | 'unavailable' | 'none'` and `transcriptStateLabel(state)` for voice and video messages: a transcript the server failed or won't make reads as such, and one still `pending` after the file's processing failed or longer than `TRANSCRIPT_STALE_MS` (10 min) is not shown as in progress for ever. `withProcessedAttachment(message, attachment)` swaps an `attachment:processed` attachment into its message. (B002)
+
 ## [3.11.0] - 2026-12-01
 
 ### Fixed

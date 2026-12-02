@@ -404,3 +404,84 @@ export function mediaMessageOf(message: Pick<Message, 'attachments'>): Attachmen
 
 /** Longest video message the server takes (ms). */
 export const VIDEO_MESSAGE_MAX_MS = 300_000;
+
+/**
+ * What to show under a voice or video message (B002):
+ * - `ready`: the transcript is there (`attachment.transcript`).
+ * - `pending`: still transcribing.
+ * - `failed`: the server tried and couldn't (e.g. the speech service refused).
+ * - `unavailable`: there won't be one (transcription off or not set up,
+ *   a file the server doesn't transcribe, or nothing was said).
+ * - `none`: nothing to show (not a media message, or an older server).
+ *
+ * A transcript still `pending` while the file's processing already
+ * failed or was skipped, or for longer than `TRANSCRIPT_STALE_MS`, is
+ * not shown as in progress for ever.
+ */
+export type TranscriptState = 'ready' | 'pending' | 'failed' | 'unavailable' | 'none';
+
+/** A transcript `pending` for longer than this (since the upload) reads as failed. */
+export const TRANSCRIPT_STALE_MS = 10 * 60_000;
+
+export function transcriptStateOf(
+  attachment:
+    | Pick<
+        Attachment,
+        'transcript' | 'transcript_status' | 'processing_status' | 'inserted_at' | 'updated_at'
+      >
+    | null
+    | undefined,
+  now: number = Date.now(),
+): TranscriptState {
+  if (!attachment) return 'none';
+  if (attachment.transcript && attachment.transcript.trim() !== '') return 'ready';
+  switch (attachment.transcript_status) {
+    case 'ready':
+      return 'unavailable';
+    case 'failed':
+      return 'failed';
+    case 'unavailable':
+      return 'unavailable';
+    case 'pending': {
+      if (attachment.processing_status === 'failed') return 'failed';
+      if (attachment.processing_status === 'skipped') return 'unavailable';
+      const since = Date.parse(attachment.inserted_at ?? '');
+      if (Number.isFinite(since) && now - since > TRANSCRIPT_STALE_MS) return 'failed';
+      return 'pending';
+    }
+    default:
+      return 'none';
+  }
+}
+
+/** A short line for a transcript state, or null when nothing is shown. */
+export function transcriptStateLabel(state: TranscriptState): string | null {
+  switch (state) {
+    case 'pending':
+      return 'Transcribing…';
+    case 'failed':
+      return 'Transcript failed';
+    case 'unavailable':
+      return 'No transcript';
+    default:
+      return null;
+  }
+}
+
+/**
+ * The message with an `attachment:processed` attachment swapped in (by
+ * id), or the same message when it doesn't hold that attachment. The
+ * message hooks apply it, so a transcript (or its failure) shows up
+ * without a reload.
+ */
+export function withProcessedAttachment<M extends Pick<Message, 'attachments'>>(
+  message: M,
+  attachment: Attachment,
+): M {
+  const list = message.attachments;
+  if (!list?.some((a) => a.id === attachment.id)) return message;
+  return {
+    ...message,
+    attachments: list.map((a) => (a.id === attachment.id ? { ...a, ...attachment } : a)),
+  };
+}
