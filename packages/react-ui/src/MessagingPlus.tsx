@@ -7,8 +7,9 @@
 
 import {
   blockActionErrorMessage,
+  forumFilterId,
   forumStatusOf,
-  isForumPostResolved,
+  isForumPostRecordResolved,
   forwardErrorMessage,
   initialBlockValues,
   isPollClosed,
@@ -615,6 +616,8 @@ export interface ForumPost {
   tags?: readonly { name: string; color?: string | null }[];
   /** A key of the workspace's statuses (B031); resolved ones strike the title through. */
   status?: ForumPostStatus;
+  /** The server's `resolved` for the post: used when `status` isn't in the workspace's list. */
+  resolved?: boolean;
   /** The start of the description, under the title. */
   snippet?: string | null;
   /** Who it is assigned to (a name, never an id). */
@@ -641,7 +644,8 @@ export function forumStatusChipProps(
     className: [
       'poolse-forum__status',
       s.resolved ? 'poolse-forum__status--resolved' : null,
-      `poolse-forum__status--${s.key}`,
+      // Keys are [a-z0-9_]; anything else (a key from elsewhere) is dropped from the class.
+      `poolse-forum__status--${s.key.replace(/[^a-z0-9_-]/gi, '')}`,
     ]
       .filter(Boolean)
       .join(' '),
@@ -693,10 +697,10 @@ export function ForumStatusFilter({ options, value, onChange, className }: Forum
       className={['poolse-forum-filter', className].filter(Boolean).join(' ')}
     >
       {options.map((o) => {
-        const on = o.value === value;
+        const on = o.id === forumFilterId(value);
         return (
           <button
-            key={o.value}
+            key={o.id}
             type="button"
             role="radio"
             aria-checked={on}
@@ -733,7 +737,7 @@ export function ForumPostList({
     <div className="poolse-forum">
       <ul aria-label="Posts">
         {posts.map((p) => {
-          const resolved = isForumPostResolved(p.status, statuses);
+          const resolved = isForumPostRecordResolved(p, statuses);
           return (
             <li key={p.messageId}>
               <button

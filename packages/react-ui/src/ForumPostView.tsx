@@ -76,6 +76,12 @@ export function ForumPostTitle({
               .finally(() => setBusy(false));
           }}
         >
+          {/* A status the list doesn't have (removed, or set elsewhere): shown as itself. */}
+          {list.some((s) => s.key === current.key) ? null : (
+            <option key={current.key} value={current.key} disabled>
+              {current.label}
+            </option>
+          )}
           {list.map((s) => (
             <option key={s.key} value={s.key}>
               {s.label}

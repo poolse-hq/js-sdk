@@ -7,11 +7,13 @@
 
 import {
   DEFAULT_FORUM_STATUSES,
+  forumFilterId,
   forumFilterOptions,
   forumFilterQuery,
   forumFilterStorageKey,
   forumPostMatchesFilter,
   forumStatusesFromAppEvent,
+  parseForumFilter,
   validForumFilter,
   type ForumFilterOption,
   type ForumPostRecord,
@@ -165,13 +167,19 @@ export interface UseForumStatusFilterOptions {
 }
 
 export interface UseForumStatusFilterState {
-  /** The filter in use: `'all'` by default and when the stored status is gone. */
+  /**
+   * The filter in use: All (`{kind: 'all'}`) by default and when the
+   * stored status is gone. The same object while the choice doesn't
+   * change, so it can be an effect's dependency.
+   */
   filter: ForumStatusFilter;
+  /** `forumFilterId(filter)`: `all`, `resolved`, `unresolved` or `status:<key>`. */
+  filterId: string;
   /** Choose a filter; remembered for this forum. */
   setFilter: (filter: ForumStatusFilter) => void;
   /** "All", then every status, for a chip row or a menu. */
   options: ForumFilterOption[];
-  /** The `GET …/posts` query for the filter: `{}`, `{status}` or `{resolved}`. */
+  /** The `GET …/posts` query for the filter: `{}`, `{status}` or `{resolved}`. Stable like `filter`. */
   query: { status?: string; resolved?: boolean };
   /** Whether a post shows under the filter (for live `forum:post` updates). */
   matches: (post: Pick<ForumPostRecord, 'status' | 'resolved'>) => boolean;
@@ -185,8 +193,10 @@ export interface UseForumStatusFilterState {
 /**
  * A forum list's status filter: "All" first and selected by default, then
  * each of the workspace's statuses; the choice is remembered per forum
- * (the stored value is the status's key, so renames and reorders keep it;
- * a removed status falls back to "All").
+ * (stored as `forumFilterId`, e.g. `status:triage`, so renames and
+ * reorders keep it; a removed status falls back to "All"). A status keyed
+ * `all`, `resolved` or `unresolved` is still that status, never the
+ * filter word.
  *
  *     const { statuses } = useForumStatuses({ load });
  *     const f = useForumStatusFilter(channelId, statuses, { storage });
@@ -235,17 +245,23 @@ export function useForumStatusFilter(
 
   const list = statuses && statuses.length > 0 ? statuses : null;
   const raw = stored.forumId === id ? stored.value : null;
-  // Until the list is known, a stored key is trusted; then it must be in it.
-  const filter: ForumStatusFilter = list
-    ? validForumFilter(raw, list)
-    : ((raw as ForumStatusFilter | null) ?? 'all');
+  // Until the list is known, a stored status is trusted; then it must be in it.
+  const filterId = forumFilterId(
+    list ? validForumFilter(raw, list) : (parseForumFilter(raw) ?? { kind: 'all' }),
+  );
+  // One object per choice, so `filter` and `query` keep their identity.
+  const filter = useMemo<ForumStatusFilter>(
+    () => parseForumFilter(filterId) ?? { kind: 'all' },
+    [filterId],
+  );
 
   const setFilter = useCallback(
     (next: ForumStatusFilter) => {
-      setStored({ forumId: id, value: next });
+      const value = forumFilterId(next);
+      setStored({ forumId: id, value });
       if (!id) return;
       try {
-        void Promise.resolve(store.set(forumFilterStorageKey(id), next)).catch(() => undefined);
+        void Promise.resolve(store.set(forumFilterStorageKey(id), value)).catch(() => undefined);
       } catch {
         // Not remembered; still applied.
       }
@@ -266,5 +282,13 @@ export function useForumStatusFilter(
     [filter, effective],
   );
 
-  return { filter, setFilter, options, query, matches, ready: ready && stored.forumId === id };
+  return {
+    filter,
+    filterId,
+    setFilter,
+    options,
+    query,
+    matches,
+    ready: ready && stored.forumId === id,
+  };
 }

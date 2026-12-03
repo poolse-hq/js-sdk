@@ -16,9 +16,12 @@ All notable changes to `@poolse/react` are documented here. Format follows
   forum list's status filter — "All" first and the default, then every status
   — remembered per forum through an injectable `ForumFilterStorage`
   (`get` / `set`, sync or async; `DraftStorage` fits; default localStorage on
-  the web, memory elsewhere). Returns `filter`, `setFilter`, `options`,
-  `query` (for `GET …/posts`), `matches(post)` and `ready` (the stored choice
-  has been read). A stored status the workspace removed falls back to All.
+  the web, memory elsewhere). Returns `filter` (a tagged `ForumStatusFilter`,
+  the same object while the choice doesn't change), `filterId`, `setFilter`,
+  `options`, `query` (for `GET …/posts`, stable like `filter`),
+  `matches(post)` and `ready` (the stored choice has been read). Stored as
+  `forumFilterId` (`status:<key>`), so a status keyed `resolved` stays that
+  status. A stored status the workspace removed falls back to All.
 
 ## [3.12.0] - 2026-12-02
 

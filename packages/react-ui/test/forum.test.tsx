@@ -133,12 +133,53 @@ describe('forum statuses per workspace (B031)', () => {
   it('ForumStatusFilter shows All first and reports a pick', () => {
     const onChange = vi.fn();
     const { getAllByRole } = render(
-      <ForumStatusFilter options={forumFilterOptions(statuses)} value="all" onChange={onChange} />,
+      <ForumStatusFilter
+        options={forumFilterOptions(statuses)}
+        value={{ kind: 'all' }}
+        onChange={onChange}
+      />,
     );
     const chips = getAllByRole('radio');
     expect(chips.map((c) => c.textContent)).toEqual(['All', 'Triage', 'Shipped']);
     expect(chips[0]!.getAttribute('aria-checked')).toBe('true');
     fireEvent.click(chips[2]!);
-    expect(onChange).toHaveBeenCalledWith('shipped');
+    expect(onChange).toHaveBeenCalledWith({ kind: 'status', key: 'shipped' });
+  });
+
+  it('ForumStatusFilter: a status keyed "resolved" is its own chip (K1)', () => {
+    const list: ForumStatus[] = [
+      { key: 'open', label: 'Open', resolved: false },
+      { key: 'resolved', label: 'Resolved', resolved: true },
+    ];
+    const { getAllByRole } = render(
+      <ForumStatusFilter
+        options={forumFilterOptions(list, { resolved: true })}
+        value={{ kind: 'status', key: 'resolved' }}
+        onChange={() => undefined}
+      />,
+    );
+    const checked = getAllByRole('radio').map((c) => c.getAttribute('aria-checked'));
+    expect(checked).toEqual(['false', 'false', 'false', 'true']);
+  });
+
+  it('shows an unknown status as itself, struck through from the post', () => {
+    const { getByText, container } = render(
+      <ForumPostList
+        statuses={statuses}
+        posts={[
+          {
+            messageId: 'p1',
+            title: 'A',
+            authorName: 'Ana',
+            replyCount: 0,
+            lastActivityAt: new Date().toISOString(),
+            status: 'won_t_fix',
+            resolved: true,
+          },
+        ]}
+      />,
+    );
+    expect(getByText('Won t fix')).toBeTruthy();
+    expect(container.querySelector('.poolse-forum__post--resolved')).toBeTruthy();
   });
 });

@@ -11,8 +11,9 @@
 
 import {
   blockActionErrorMessage,
+  forumFilterId,
   forumStatusOf,
-  isForumPostResolved,
+  isForumPostRecordResolved,
   formatClock,
   forwardErrorMessage,
   initialBlockValues,
@@ -637,6 +638,8 @@ export interface ForumPost {
   tags?: readonly { name: string; color?: string | null }[];
   /** A key of the workspace's statuses (B031); resolved ones strike the title through. */
   status?: ForumPostStatus;
+  /** The server's `resolved` for the post: used when `status` isn't in the workspace's list. */
+  resolved?: boolean;
   /** The start of the description, under the title. */
   snippet?: string | null;
   /** Who it is assigned to (a name, never an id). */
@@ -731,11 +734,11 @@ export function ForumStatusFilter({ options, value, onChange }: ForumStatusFilte
       accessibilityLabel="Filter posts by status"
     >
       {options.map((o) => {
-        const on = o.value === value;
+        const on = o.id === forumFilterId(value);
         const dot = o.status ? forumStatusColor(o.status.key, theme, [o.status]) : null;
         return (
           <Pressable
-            key={o.value}
+            key={o.id}
             accessibilityRole="radio"
             accessibilityState={{ checked: on }}
             accessibilityLabel={o.label}
@@ -778,7 +781,7 @@ export function ForumPostList({
   return (
     <View>
       {posts.map((p) => {
-        const resolved = isForumPostResolved(p.status, statuses);
+        const resolved = isForumPostRecordResolved(p, statuses);
         return (
           <Pressable
             key={p.messageId}

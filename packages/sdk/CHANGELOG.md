@@ -10,16 +10,24 @@ All notable changes to `@poolse/sdk` are documented here. Format follows
 
 - Forum statuses per workspace (B031, server contract round 3 §14): type
   `ForumStatus` (`key`, `label`, `color`, `resolved`), `DEFAULT_FORUM_STATUSES`,
-  `forumStatusOf(status, statuses)` (unknown or none → the first status).
-  `forumStatusLabel` and `isForumPostResolved` take the workspace's list as a
-  second argument. The filter: `ForumStatusFilter` (`'all'`, `'resolved'`,
-  `'unresolved'` or a status key), `forumFilterOptions(statuses)` ("All"
-  first, then every status), `validForumFilter(stored, statuses)` (a removed
-  status falls back to All), `forumFilterQuery(filter)` (the `GET …/posts`
-  query), `forumPostMatchesFilter`, `forumFilterStorageKey(forumId)`, and
-  `forumStatusesFromAppEvent(evt)` for `workspace:updated`
-  `{kind: "forum_statuses"}`. `applyForumPostEvent`'s view takes `filter` and
-  `statusList`. `ForumPostRecord` gains `resolved`.
+  `forumStatusOf(status, statuses)` (none → the first status; a key the list
+  doesn't have → shown as itself, its key made readable, never another
+  status), `isKnownForumStatus`, `isForumPostRecordResolved(post, statuses)`
+  (the post's own `resolved` for an unknown key). `forumStatusLabel` and
+  `isForumPostResolved` take the workspace's list as a second argument. The
+  filter is a tagged value, so a status keyed `all`, `resolved` or
+  `unresolved` is never mistaken for the filter word: `ForumStatusFilter`
+  (`{kind: 'all' | 'resolved' | 'unresolved'}` or `{kind: 'status', key}`),
+  `FORUM_FILTER_ALL`, `forumStatusFilter(key)`, `forumFilterId(filter)`
+  (`all`, `resolved`, `unresolved` or `status:<key>`: what is stored),
+  `forumFiltersEqual`, `parseForumFilter`, `forumFilterOptions(statuses)`
+  ("All" first, then every status; each option has `value` and `id`),
+  `validForumFilter(stored, statuses)` (a removed status falls back to All; a
+  bare key stored by a pre-release build is read as that status),
+  `forumFilterQuery(filter)` (the `GET …/posts` query), `forumPostMatchesFilter`,
+  `forumFilterStorageKey(forumId)`, and `forumStatusesFromAppEvent(evt)` for
+  `workspace:updated` `{kind: "forum_statuses"}`. `applyForumPostEvent`'s view
+  takes `filter` and `statusList`. `ForumPostRecord` gains `resolved`.
 - `isForumPostMessage(msg)` (B030): only a member's top-level text message
   can be a forum post; call records and other system messages never are.
   For apps that react to `message:new` in a forum.

@@ -61,22 +61,49 @@ describe('useForumStatusFilter (B031)', () => {
       { initialProps: { id: 'f1', list: statuses } },
     );
     await waitFor(() => expect(result.current.ready).toBe(true));
-    expect(result.current.filter).toBe('all');
+    expect(result.current.filter).toEqual({ kind: 'all' });
     expect(result.current.options.map((o) => o.label)).toEqual(['All', 'Triage', 'Shipped']);
-    act(() => result.current.setFilter('shipped'));
-    expect(result.current.filter).toBe('shipped');
+    act(() => result.current.setFilter({ kind: 'status', key: 'shipped' }));
+    expect(result.current.filterId).toBe('status:shipped');
     expect(result.current.query).toEqual({ status: 'shipped' });
     expect(result.current.matches({ status: 'triage' })).toBe(false);
-    expect(saved.get('poolse.forumFilter.f1')).toBe('shipped');
+    expect(saved.get('poolse.forumFilter.f1')).toBe('status:shipped');
+    // Stable across renders: an effect on `query` doesn't refetch every time.
+    const { filter, query } = result.current;
+    rerender({ id: 'f1', list: [...statuses] });
+    expect(result.current.filter).toBe(filter);
+    expect(result.current.query).toBe(query);
 
     // Another forum: its own choice (none: All).
     rerender({ id: 'f2', list: statuses });
     await waitFor(() => expect(result.current.ready).toBe(true));
-    expect(result.current.filter).toBe('all');
+    expect(result.current.filterId).toBe('all');
     // Back: remembered; once the status is removed, All.
     rerender({ id: 'f1', list: statuses });
-    await waitFor(() => expect(result.current.filter).toBe('shipped'));
+    await waitFor(() => expect(result.current.filterId).toBe('status:shipped'));
     rerender({ id: 'f1', list: [statuses[0]!] });
-    expect(result.current.filter).toBe('all');
+    expect(result.current.filterId).toBe('all');
+  });
+
+  it('keeps a status keyed "resolved" a status (K1)', async () => {
+    const saved = new Map<string, string>([['poolse.forumFilter.f1', 'status:resolved']]);
+    const storage = { get: (k: string) => saved.get(k) ?? null, set: () => undefined };
+    const list: ForumStatus[] = [
+      { key: 'open', label: 'Open', resolved: false },
+      { key: 'resolved', label: 'Resolved', resolved: true },
+    ];
+    const { result } = renderHookWithProvider(
+      () => useForumStatusFilter('f1', list, { storage, extra: { resolved: true } }),
+      scriptedFetch([]),
+    );
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(result.current.filter).toEqual({ kind: 'status', key: 'resolved' });
+    expect(result.current.query).toEqual({ status: 'resolved' });
+    expect(result.current.options.map((o) => o.id)).toEqual([
+      'all',
+      'resolved',
+      'status:open',
+      'status:resolved',
+    ]);
   });
 });

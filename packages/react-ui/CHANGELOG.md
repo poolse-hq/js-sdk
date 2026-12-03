@@ -9,15 +9,19 @@ All notable changes to `@poolse/react-ui` are documented here. Format follows
 ### Added
 
 - `ForumStatusFilter` (B031): a forum's status filter as a row of chips, "All"
-  first, then the workspace's statuses (`useForumStatusFilter().options`).
-  `forumStatusChipProps(status, statuses)` for an app's own chip.
+  first, then the workspace's statuses (`useForumStatusFilter().options`;
+  `value` is a tagged `ForumStatusFilter`, chips are matched by
+  `forumFilterId`). `forumStatusChipProps(status, statuses)` for an app's own chip.
 
 ### Changed
 
 - `ForumPostList`, `ForumPostView`, `ForumPostTitle` and `ForumPostStatusChip`
   take `statuses` (the workspace's list, B031): labels, colours (a status's
   `color`), the status picker's choices and which posts are struck through
-  come from it. Without it, the four defaults as before.
+  come from it. Without it, the four defaults as before. A status key the
+  list doesn't have is shown as itself (its key made readable; the status
+  picker lists it as the current choice), not as the first status;
+  `ForumPost` gains `resolved` (the server's flag, used for such a key).
 
 ## [3.12.0] - 2026-12-02
 

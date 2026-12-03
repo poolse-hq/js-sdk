@@ -566,9 +566,13 @@ chat.call(conversationId, { livekit, aloneGraceMs: 'server' });
 // Forum posts: the workspace's statuses, titles, live `forum:post` events.
 // `statuses` from GET /workspace/v1/forum-statuses (or a post list's response).
 forumStatusLabel('in_progress', statuses); // 'In progress', or the workspace's label
+forumStatusLabel('waiting_on_customer', statuses); // a key not in the list: 'Waiting on customer'
 isForumPostResolved('done', statuses); // true → strike the title through
-forumFilterOptions(statuses); // [{ value: 'all', label: 'All' }, …every status]
-forumFilterQuery('triage'); // { status: 'triage' } for GET …/posts
+// Filters are tagged values: a status keyed 'resolved' is never the "Resolved" filter.
+forumFilterOptions(statuses); // [{ value: { kind: 'all' }, id: 'all', label: 'All' }, …every status]
+forumFilterQuery({ kind: 'status', key: 'triage' }); // { status: 'triage' } for GET …/posts
+forumFilterQuery({ kind: 'resolved' }); // { resolved: true }
+forumFilterId(filter); // 'all' | 'resolved' | 'unresolved' | 'status:<key>' (what is stored)
 posts = applyForumPostEvent(posts, forumPostFromAppEvent(evt)!, channelId, {
   filter,
   statusList: statuses,

@@ -22,14 +22,18 @@ versions follow [semver](https://semver.org).
   `ClipboardImageSource`, `ComposerLocalFile`.
 - `ForumStatusFilter` (B031): a forum's status filter as a sideways row of
   chips, "All" first, then the workspace's statuses
-  (`useForumStatusFilter().options` from `@poolse/react`).
+  (`useForumStatusFilter().options`; `value` is a tagged `ForumStatusFilter`,
+  chips are matched by `forumFilterId` from `@poolse/react`).
 
 ### Changed
 
 - `ForumPostList`, `ForumPostView`, `ForumPostTitle`, `ForumPostStatusChip`
   and `forumStatusColor` take `statuses` (the workspace's list, B031):
   labels, colours, the status picker's choices and which posts are struck
-  through come from it. Without it, the four defaults as before.
+  through come from it. Without it, the four defaults as before. A status key
+  the list doesn't have is shown as itself (its key made readable), not as
+  the first status; `ForumPost` gains `resolved` (the server's flag, used for
+  such a key).
 
 ### Fixed
 

@@ -44,15 +44,35 @@ export const FORUM_POST_STATUSES: readonly ForumPostStatus[] = DEFAULT_FORUM_STA
 );
 
 /**
- * The status a post shows: its key in `statuses`, else (no status, or one
- * the workspace removed) the first status, as the server treats it.
+ * The status a post shows. No status: the first of `statuses`, as the
+ * server treats a post without one. A key that isn't in the list (a status
+ * removed since, a newer server's, a typo from an integration) is shown as
+ * itself — its key made readable as the label, no colour, not resolved —
+ * rather than as some other status. Never throws.
  */
 export function forumStatusOf(
   status: ForumPostStatus | null | undefined,
   statuses: readonly ForumStatus[] = DEFAULT_FORUM_STATUSES,
 ): ForumStatus {
+  const list = Array.isArray(statuses) && statuses.length > 0 ? statuses : DEFAULT_FORUM_STATUSES;
+  if (typeof status !== 'string' || status.trim() === '') return list[0]!;
+  return list.find((s) => s.key === status) ?? unknownForumStatus(status);
+}
+
+/** Whether `status` is one of `statuses` (the defaults without a list). */
+export function isKnownForumStatus(
+  status: ForumPostStatus | null | undefined,
+  statuses: readonly ForumStatus[] = DEFAULT_FORUM_STATUSES,
+): boolean {
   const list = statuses.length > 0 ? statuses : DEFAULT_FORUM_STATUSES;
-  return list.find((s) => s.key === status) ?? list[0]!;
+  return typeof status === 'string' && list.some((s) => s.key === status);
+}
+
+// "waiting_on_customer" -> "Waiting on customer".
+function unknownForumStatus(key: string): ForumStatus {
+  const words = key.replace(/[_-]+/g, ' ').trim();
+  const label = words ? words.charAt(0).toUpperCase() + words.slice(1) : key;
+  return { key, label, color: null, resolved: false };
 }
 
 /** A post as the Workspace API returns it. */
@@ -88,8 +108,9 @@ export interface ForumPostEvent {
 }
 
 /**
- * The status's label in the workspace's list ("Open", "In progress"…). An
- * unknown status reads as the first one. Without `statuses`, the defaults.
+ * The status's label in the workspace's list ("Open", "In progress"…). No
+ * status reads as the first one; an unknown key as itself, made readable.
+ * Without `statuses`, the defaults.
  */
 export function forumStatusLabel(
   status: ForumPostStatus | null | undefined,
@@ -101,13 +122,27 @@ export function forumStatusLabel(
 /**
  * Whether a status is resolved (the title is struck through, lists may
  * hide it): the workspace's `resolved` flag. Without `statuses`, the
- * defaults (done and closed).
+ * defaults (done and closed). An unknown key is not resolved; use
+ * `isForumPostRecordResolved` to fall back to the post's own `resolved`.
  */
 export function isForumPostResolved(
   status: ForumPostStatus | null | undefined,
   statuses?: readonly ForumStatus[],
 ): boolean {
   return forumStatusOf(status, statuses).resolved;
+}
+
+/**
+ * Whether a post is resolved: its status's flag in the workspace's list,
+ * or (a key the list doesn't have) the `resolved` the server sent with it.
+ */
+export function isForumPostRecordResolved(
+  post: { status?: ForumPostStatus | null | undefined; resolved?: boolean | null | undefined },
+  statuses?: readonly ForumStatus[],
+): boolean {
+  if (isKnownForumStatus(post.status, statuses)) return isForumPostResolved(post.status, statuses);
+  if (post.status == null || post.status === '') return isForumPostResolved(null, statuses);
+  return !!post.resolved;
 }
 
 /**
@@ -171,7 +206,7 @@ export function applyForumPostEvent<P extends ForumPostRecord>(
   const i = posts.findIndex((p) => p.message_id === evt.post.message_id);
   const merged = (i === -1 ? evt.post : { ...posts[i]!, ...evt.post }) as P;
   const out =
-    (view.statuses && !view.statuses.includes(merged.status ?? 'open')) ||
+    (view.statuses && !view.statuses.includes(forumStatusOf(merged.status, view.statusList).key)) ||
     (view.filter !== undefined && !forumPostMatchesFilter(merged, view.filter, view.statusList));
   if (out) return posts.filter((p) => p.message_id !== merged.message_id);
   let next: P[];
@@ -207,14 +242,43 @@ export function isForumPostMessage(
 // ── The status filter (B031) ────────────────────────────────────────────
 
 /**
- * A forum list's filter: `'all'`, `'resolved'`, `'unresolved'`, or one
- * status's key. What is stored per forum, per device.
+ * A forum list's filter. A tagged value, never a bare string: a status may
+ * be keyed `all`, `resolved` or `unresolved` (the server makes keys from
+ * labels), and that status must not be mistaken for the filter word.
  */
-export type ForumStatusFilter = 'all' | 'resolved' | 'unresolved' | (string & {});
+export type ForumStatusFilter =
+  | { kind: 'all' }
+  | { kind: 'resolved' }
+  | { kind: 'unresolved' }
+  | { kind: 'status'; key: ForumPostStatus };
+
+/** The "All" filter (the default). */
+export const FORUM_FILTER_ALL: ForumStatusFilter = Object.freeze({ kind: 'all' as const });
+
+/** The filter for one status. */
+export function forumStatusFilter(key: ForumPostStatus): ForumStatusFilter {
+  return { kind: 'status', key };
+}
+
+/**
+ * A filter as one string — `all`, `resolved`, `unresolved` or
+ * `status:<key>` — for storage, React keys and comparing. Status keys are
+ * `[a-z0-9_]`, so the `status:` prefix can't be mistaken for anything.
+ */
+export function forumFilterId(filter: ForumStatusFilter): string {
+  return filter.kind === 'status' ? `status:${filter.key}` : filter.kind;
+}
+
+/** Whether two filters are the same choice. */
+export function forumFiltersEqual(a: ForumStatusFilter, b: ForumStatusFilter): boolean {
+  return forumFilterId(a) === forumFilterId(b);
+}
 
 /** One choice in the filter: "All" first, then every status. */
 export interface ForumFilterOption {
   value: ForumStatusFilter;
+  /** `forumFilterId(value)`: a stable key for the choice. */
+  id: string;
   label: string;
   /** The status, for a status's choice (its colour). */
   status?: ForumStatus;
@@ -223,32 +287,64 @@ export interface ForumFilterOption {
 /**
  * The filter's choices: "All" (the default) first, then every status of
  * the workspace in its order. `extra` adds "Unresolved" / "Resolved"
- * after "All".
+ * after "All". A status keyed like a filter word is still its own choice.
  */
 export function forumFilterOptions(
   statuses: readonly ForumStatus[],
   extra: { unresolved?: boolean; resolved?: boolean } = {},
 ): ForumFilterOption[] {
-  return [
-    { value: 'all', label: 'All' },
-    ...(extra.unresolved ? [{ value: 'unresolved', label: 'Unresolved' } as const] : []),
-    ...(extra.resolved ? [{ value: 'resolved', label: 'Resolved' } as const] : []),
-    ...statuses.map((s) => ({ value: s.key, label: s.label, status: s })),
-  ];
+  const out: ForumFilterOption[] = [{ value: FORUM_FILTER_ALL, id: 'all', label: 'All' }];
+  if (extra.unresolved)
+    out.push({ value: { kind: 'unresolved' }, id: 'unresolved', label: 'Unresolved' });
+  if (extra.resolved) out.push({ value: { kind: 'resolved' }, id: 'resolved', label: 'Resolved' });
+  const seen = new Set<string>();
+  for (const s of statuses) {
+    if (!s || typeof s.key !== 'string' || seen.has(s.key)) continue;
+    seen.add(s.key);
+    const value = forumStatusFilter(s.key);
+    out.push({ value, id: forumFilterId(value), label: s.label, status: s });
+  }
+  return out;
+}
+
+/**
+ * A stored filter (`forumFilterId`'s string, or a filter) read back, or
+ * null for nothing or garbage. A bare key without `status:` — stored
+ * before filters were tagged — is a status, unless it is a filter word.
+ */
+export function parseForumFilter(
+  stored: string | ForumStatusFilter | null | undefined,
+): ForumStatusFilter | null {
+  if (!stored) return null;
+  if (typeof stored === 'object') {
+    if (stored.kind === 'status')
+      return typeof stored.key === 'string' && stored.key ? stored : null;
+    return stored.kind === 'all' || stored.kind === 'resolved' || stored.kind === 'unresolved'
+      ? stored
+      : null;
+  }
+  if (typeof stored !== 'string') return null;
+  if (stored.startsWith('status:')) {
+    const key = stored.slice('status:'.length);
+    return key ? forumStatusFilter(key) : null;
+  }
+  if (stored === 'all' || stored === 'resolved' || stored === 'unresolved') return { kind: stored };
+  return forumStatusFilter(stored);
 }
 
 /**
  * The filter to use for a stored value: the value itself while the
- * workspace still has that status, else `'all'` (nothing stored, or a
- * status that was removed).
+ * workspace still has that status, else All (nothing stored, garbage, or
+ * a status that was removed).
  */
 export function validForumFilter(
-  stored: string | null | undefined,
+  stored: string | ForumStatusFilter | null | undefined,
   statuses: readonly ForumStatus[],
 ): ForumStatusFilter {
-  if (!stored) return 'all';
-  if (stored === 'all' || stored === 'resolved' || stored === 'unresolved') return stored;
-  return statuses.some((s) => s.key === stored) ? stored : 'all';
+  const f = parseForumFilter(stored);
+  if (!f) return FORUM_FILTER_ALL;
+  if (f.kind !== 'status') return f;
+  return statuses.some((s) => s.key === f.key) ? f : FORUM_FILTER_ALL;
 }
 
 /** The `GET …/posts` query for a filter: `{}` for all, `{status}` or `{resolved}`. */
@@ -256,10 +352,16 @@ export function forumFilterQuery(filter: ForumStatusFilter): {
   status?: string;
   resolved?: boolean;
 } {
-  if (filter === 'all') return {};
-  if (filter === 'resolved') return { resolved: true };
-  if (filter === 'unresolved') return { resolved: false };
-  return { status: filter };
+  switch (filter.kind) {
+    case 'resolved':
+      return { resolved: true };
+    case 'unresolved':
+      return { resolved: false };
+    case 'status':
+      return { status: filter.key };
+    default:
+      return {};
+  }
 }
 
 /** Whether a post shows under a filter. */
@@ -268,13 +370,22 @@ export function forumPostMatchesFilter(
   filter: ForumStatusFilter,
   statuses?: readonly ForumStatus[],
 ): boolean {
-  if (filter === 'all') return true;
-  const status = forumStatusOf(post.status, statuses);
-  if (filter === 'resolved' || filter === 'unresolved') {
-    const resolved = statuses ? status.resolved : (post.resolved ?? status.resolved);
-    return filter === 'resolved' ? resolved : !resolved;
+  switch (filter.kind) {
+    case 'resolved':
+    case 'unresolved': {
+      // The list's flag when the status is in it (newer than the post's,
+      // after an admin flipped it); else what the server said.
+      const known = statuses && isKnownForumStatus(post.status, statuses);
+      const resolved = known
+        ? isForumPostResolved(post.status, statuses)
+        : (post.resolved ?? isForumPostRecordResolved(post, statuses));
+      return filter.kind === 'resolved' ? resolved : !resolved;
+    }
+    case 'status':
+      return forumStatusOf(post.status, statuses).key === filter.key;
+    default:
+      return true;
   }
-  return status.key === filter;
 }
 
 /** Where a forum's filter is stored: `poolse.forumFilter.<forum id>`. */
