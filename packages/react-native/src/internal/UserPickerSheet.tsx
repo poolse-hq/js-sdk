@@ -92,6 +92,7 @@ export function UserPickerSheet({
       onClose();
     },
     sheetHeight,
+    visible,
   });
 
   const excludeSet = useMemo(() => new Set(excludeIds ?? []), [excludeIds]);

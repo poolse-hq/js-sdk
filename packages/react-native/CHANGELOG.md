@@ -49,6 +49,19 @@ versions follow [semver](https://semver.org).
   responders no longer get rebuilt on a parent's re-render, which dropped
   a drag in progress; the replies don't rubber-band at the top, so a pull
   there moves the sheet. Same in `GroupDetailsSheet` and the user picker.
+- Thread sheet, pull-down from the replies (B011, review K2): while the
+  replies show their oldest end, the list's own scrolling is off, so on iOS
+  the native scroll view can no longer take the drag before the JS gesture
+  (which made the sheet spring back, a fast flick most of all). The sheet
+  takes every clearly vertical drag there: down moves the sheet, up scrolls
+  the replies (with a short fling); once they have left the oldest end they
+  scroll natively again. New `MessageList` props `scrollEnabled` and
+  `scrollerRef` (type `MessageListScroller`).
+- Pull-to-close no longer snaps a sheet back to its open position just
+  before its modal slides away (review K4): it stays where the pull left it
+  and is put back when shown again, or springs back if it is still shown
+  after the close (a refused or delayed close). Thread sheet,
+  `GroupDetailsSheet`, the user picker.
 
 ## [3.12.0] - 2026-12-02
 

@@ -57,6 +57,7 @@ export function GroupDetailsSheet({
   const { translateY, panHandlers } = useDismissableSheet({
     onClose,
     sheetHeight: screenHeight * 0.85,
+    visible,
   });
 
   const title = conversation?.name ?? 'Conversation';

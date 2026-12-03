@@ -32,7 +32,7 @@ import {
 import type { MessageExtraAction } from './MessageActions.js';
 import { alertConfirmDelete } from './internal/alertConfirmDelete.js';
 import { confirmThenDelete, type ConfirmDelete } from './internal/confirmDelete.js';
-import { MessageList } from './MessageList.js';
+import { MessageList, type MessageListScroller } from './MessageList.js';
 import { MessageRow } from './MessageRow.js';
 import type { MessageSwipeActions } from './internal/swipe.js';
 import { PoolseIcon } from './primitives/PoolseIcon.js';
@@ -185,6 +185,7 @@ export function ThreadView({
           follow={follow}
           alsoSendToChannel={alsoSendToChannel}
           markThreadRead={markThreadRead && visible}
+          visible={visible}
           title={title}
           rootContent={rootContent}
           placeholder={placeholder}
@@ -215,9 +216,11 @@ function ThreadSheet({
   placeholder,
   emptyText,
   hooks,
+  visible,
 }: {
   hooks: ThreadHooks;
   markThreadRead: boolean;
+  visible: boolean;
   title: ReactNode;
   rootContent: ReactNode;
   placeholder: string;
@@ -265,12 +268,20 @@ function ThreadSheet({
   );
   const gutter = screenHeight - sheetHeight;
   // Pull down on the replies once they're scrolled to the top closes the
-  // sheet too, not only the header (B011). An empty or short list is at its top.
-  const listAtTop = useRef(true);
+  // sheet too, not only the header (B011). An empty or short list is at its
+  // top. While it is, the list's native scrolling is off, so on iOS its
+  // scroll view can't take the drag first (see internal/sheetDrag.ts); an
+  // upward drag then scrolls it from the sheet's gesture.
+  const [listAtTop, setListAtTop] = useState(true);
+  const listAtTopRef = useRef(true);
+  listAtTopRef.current = listAtTop;
+  const scrollerRef = useRef<MessageListScroller | null>(null);
   const { translateY, panHandlers, listPanHandlers } = useDismissableSheet({
     onClose,
     sheetHeight,
-    isListAtTop: () => replies.length === 0 || listAtTop.current,
+    visible,
+    isListAtTop: () => replies.length === 0 || listAtTopRef.current,
+    listScroller: () => scrollerRef.current,
   });
 
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -468,8 +479,11 @@ function ThreadSheet({
               // No rubber-banding at the top: a pull there moves the sheet,
               // not the list (B011).
               bounces={false}
+              scrollEnabled={!listAtTop}
+              scrollerRef={scrollerRef}
               onAtOldestChange={(top) => {
-                listAtTop.current = top;
+                listAtTopRef.current = top;
+                setListAtTop(top);
               }}
               messages={replies}
               hasMore={hasMore}

@@ -13,7 +13,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 
 import { indexOfMessage } from './internal/messageFocus.js';
-import { atOldestEnd } from './internal/sheetDrag.js';
+import { atOldestEnd, type ListScroller } from './internal/sheetDrag.js';
 import { SwipeScrollLock } from './internal/useMessageSwipe.js';
 import { PoolseIcon } from './primitives/PoolseIcon.js';
 import { useTheme } from './theme/PoolseTheme.js';
@@ -72,7 +72,21 @@ export interface MessageListProps {
   onAtOldestChange?: (atOldest: boolean) => void;
   /** iOS rubber-banding past the ends. Default true; a sheet turns it off. */
   bounces?: boolean;
+  /**
+   * The list's own (native) scrolling. Default true. A sheet turns it off
+   * while the list shows its oldest end, so a pull-down there is the
+   * sheet's without a race with the native scroll view (B011).
+   */
+  scrollEnabled?: boolean;
+  /**
+   * Filled with the list's offset and a way to scroll it, for a parent
+   * that drives the list from its own gesture (a sheet, B011).
+   */
+  scrollerRef?: { current: MessageListScroller | null };
 }
+
+/** What `MessageListProps.scrollerRef` is filled with. */
+export type MessageListScroller = ListScroller;
 
 // How far above the bottom (in pixels — the list is inverted, so
 // this is contentOffset.y) before we consider the user "scrolled
@@ -103,6 +117,8 @@ export function MessageList({
   onVisibleItemsChange,
   onAtOldestChange,
   bounces = true,
+  scrollEnabled = true,
+  scrollerRef,
 }: MessageListProps) {
   const theme = useTheme();
   const flatListRef = useRef<FlatList<MessageListItem>>(null);
@@ -151,6 +167,17 @@ export function MessageList({
     lastOldest.current = next;
     oldestCbRef.current?.(next);
   }, []);
+
+  useEffect(() => {
+    if (!scrollerRef) return;
+    scrollerRef.current = {
+      metrics: () => ({ ...metrics.current }),
+      scrollTo: (y, animated) => flatListRef.current?.scrollToOffset({ offset: y, animated }),
+    };
+    return () => {
+      scrollerRef.current = null;
+    };
+  }, [scrollerRef]);
 
   const handleScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -254,7 +281,7 @@ export function MessageList({
         <FlatList
           ref={flatListRef}
           inverted
-          scrollEnabled={!swiping}
+          scrollEnabled={scrollEnabled && !swiping}
           bounces={bounces}
           data={data}
           keyExtractor={(item) => (item.kind === 'msg' ? item.msg.id : item.id)}

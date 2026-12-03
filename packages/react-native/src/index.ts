@@ -178,7 +178,12 @@ export {
   type MessageActionsProps,
   type MessageExtraAction,
 } from './MessageActions.js';
-export { MessageList, type MessageListProps, type MessageListItem } from './MessageList.js';
+export {
+  MessageList,
+  type MessageListProps,
+  type MessageListItem,
+  type MessageListScroller,
+} from './MessageList.js';
 export { DaySeparator, type DaySeparatorProps } from './DaySeparator.js';
 export { TypingIndicator, type TypingIndicatorProps } from './TypingIndicator.js';
 export { ThreadView, type ThreadViewProps } from './ThreadView.js';
