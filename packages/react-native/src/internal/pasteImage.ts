@@ -29,6 +29,58 @@ export interface ClipboardImageSource {
   hasImage: () => Promise<boolean>;
   /** The image, or null when there is none (any more). */
   getImage: () => Promise<ComposerLocalFile | null>;
+  /**
+   * Optional: call `listener` whenever the clipboard changes while the app
+   * is in front (an in-app copy, Universal Clipboard); returns the
+   * unsubscribe. Without it the chip catches up on the next focus. Read
+   * once per composer: pass a stable object.
+   */
+  onChange?: (listener: () => void) => () => void;
+}
+
+/**
+ * When the Paste image chip shows (B008, review K3). Shared by every
+ * composer, since the clipboard is one per device: after a paste or a
+ * Dismiss the chip stays hidden for that clipboard — the image is still on
+ * it, and iOS's "Allow Paste" alert makes the app inactive and active
+ * again right after the paste, which used to bring the chip straight back.
+ * It shows again once the clipboard may hold something new: a change was
+ * reported, the app came back from the background (the user may have
+ * copied elsewhere; the paste alert never sends the app there), or the
+ * clipboard was seen without an image.
+ */
+export interface PasteChipMemory {
+  /** Pasted or dismissed: hide the chip until the clipboard changes. */
+  suppress: () => void;
+  /** The clipboard (may have) changed. */
+  clipboardChanged: () => void;
+  /** Whether to show the chip, given `hasImage()`'s answer. */
+  show: (hasImage: boolean) => boolean;
+  /** Feed every AppState change; true when the app came back from the background. */
+  appState: (state: string) => boolean;
+}
+
+export function createPasteChipMemory(initialAppState = 'active'): PasteChipMemory {
+  let suppressed = false;
+  let last = initialAppState;
+  return {
+    suppress: () => {
+      suppressed = true;
+    },
+    clipboardChanged: () => {
+      suppressed = false;
+    },
+    show: (hasImage) => {
+      if (!hasImage) suppressed = false;
+      return hasImage && !suppressed;
+    },
+    appState: (state) => {
+      const back = state === 'active' && last === 'background';
+      if (state !== last) last = state;
+      if (back) suppressed = false;
+      return back;
+    },
+  };
 }
 
 /** The MIME type of a `data:` URI, or null. */
@@ -88,3 +140,6 @@ export function dataUriBytes(uri: string): Uint8Array {
   }
   return out.subarray(0, o);
 }
+
+/** The one memory every composer shares. */
+export const pasteChipMemory: PasteChipMemory = createPasteChipMemory();

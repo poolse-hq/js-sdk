@@ -214,7 +214,7 @@ async function compressImage({
   width?: number;
   height?: number;
   filename?: string;
-}): Promise<{ blob: Blob; contentType: string; filename: string }> {
+}): Promise<{ blob: Blob; contentType: string; filename: string; uri: string }> {
   let w = width;
   let h = height;
   if (!w || !h) {
@@ -244,6 +244,8 @@ async function compressImage({
     blob,
     contentType: 'image/webp',
     filename: `${base}.webp`,
+    // The shrunk file: a small preview for a pasted multi-MB data: URI.
+    uri: result.uri,
   };
 }
 
@@ -376,7 +378,9 @@ export async function localFilesToInputs(files: readonly ComposerLocalFile[]) {
             contentType: compressed.contentType,
             byteSize: compressed.blob.size,
             filename: compressed.filename,
-            _previewUri: file.uri,
+            // A pasted image is a multi-MB data: URI; the queue's thumbnail
+            // uses the shrunk file instead of keeping that around (K6).
+            _previewUri: isData ? compressed.uri : file.uri,
             _source: { contentType: mimeType || guessImageType(name), filename: name },
           };
         } catch (err) {

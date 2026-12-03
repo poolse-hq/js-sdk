@@ -19,7 +19,16 @@ versions follow [semver](https://semver.org).
   set the last three); `MessageComposerHandle` gains
   `addLocalFiles(files: ComposerLocalFile[])` (device files or `data:` URIs,
   the picker's path) and `pasteImage()`. Exports `expoClipboardImageSource`,
-  `ClipboardImageSource`, `ComposerLocalFile`.
+  `ClipboardImageSource`, `ComposerLocalFile`. After a paste or a Dismiss the
+  chip stays hidden for that clipboard (review K3) — across composers, and
+  through the inactive/active bounce of iOS's "Allow Paste" alert — and
+  shows again once the clipboard may hold something new: a reported change
+  (optional `ClipboardImageSource.onChange`, the default source listens with
+  `expo-clipboard`, so an in-app copy or Universal Clipboard shows the chip
+  without refocusing), a return from the background, or a check that found
+  no image. The pasted PNG `data:` URI goes through expo-image-manipulator
+  (it reads `data:` on iOS and, through Glide, on Android); the upload
+  queue's thumbnail is the shrunk file, not the multi-MB URI (review K6).
 - `ForumStatusFilter` (B031): a forum's status filter as a sideways row of
   chips, "All" first, then the workspace's statuses
   (`useForumStatusFilter().options`; `value` is a tagged `ForumStatusFilter`,

@@ -25,7 +25,11 @@ import { UploadQueueStrip } from './UploadQueueStrip.js';
 import { useSharedUpload, useUploadPreview } from './internal/uploadContext.js';
 import { enqueueInputs, localFilesToInputs } from './AttachmentPicker.js';
 import { expoClipboardImageSource } from './clipboardImage.js';
-import type { ClipboardImageSource, ComposerLocalFile } from './internal/pasteImage.js';
+import {
+  pasteChipMemory,
+  type ClipboardImageSource,
+  type ComposerLocalFile,
+} from './internal/pasteImage.js';
 import { useSafeInsets } from './internal/safeArea.js';
 import { useKeyboardOpen } from './internal/useKeyboardOpen.js';
 import { useTheme } from './theme/PoolseTheme.js';
@@ -274,7 +278,9 @@ export const MessageComposer = forwardRef<MessageComposerHandle, MessageComposer
     };
 
     // Paste image (B008): look at the clipboard when the field gains
-    // focus and when the app comes back to the front while it has it.
+    // focus, when the app comes back to the front while it has it, and
+    // when the clipboard reports a change. What was pasted or dismissed
+    // stays hidden until the clipboard changes (`pasteChipMemory`).
     const pasteSource: ClipboardImageSource | null =
       !attachments || pasteImage === false
         ? null
@@ -284,6 +290,8 @@ export const MessageComposer = forwardRef<MessageComposerHandle, MessageComposer
     const pasteSourceRef = useRef(pasteSource);
     pasteSourceRef.current = pasteSource;
     const [focused, setFocused] = useState(false);
+    const focusedRef = useRef(focused);
+    focusedRef.current = focused;
     const canPaste = !!pasteSource;
     const [clipboardImage, setClipboardImage] = useState(false);
     const checkClipboard = useRef(() => undefined as void);
@@ -292,22 +300,43 @@ export const MessageComposer = forwardRef<MessageComposerHandle, MessageComposer
       if (!source) return;
       void source
         .hasImage()
-        .then(setClipboardImage)
+        .then((has) => setClipboardImage(pasteChipMemory.show(has)))
         .catch(() => setClipboardImage(false));
     };
     useEffect(() => {
       if (!focused || !canPaste) return;
       checkClipboard.current();
-      const sub = AppState.addEventListener('change', (state) => {
-        if (state === 'active') checkClipboard.current();
-      });
-      return () => sub.remove();
     }, [focused, canPaste]);
+    useEffect(() => {
+      if (!canPaste) return;
+      // Every AppState change, focused or not, so a trip to the background
+      // is never missed. iOS's Allow Paste alert only makes the app
+      // inactive: coming back from it re-checks, but the pasted image
+      // stays hidden.
+      const sub = AppState.addEventListener('change', (state) => {
+        pasteChipMemory.appState(state);
+        if (state === 'active' && focusedRef.current) checkClipboard.current();
+      });
+      const off = pasteSourceRef.current?.onChange?.(() => {
+        pasteChipMemory.clipboardChanged();
+        if (focusedRef.current) checkClipboard.current();
+      });
+      return () => {
+        sub.remove();
+        off?.();
+      };
+    }, [canPaste]);
+    const dismissPasteChip = () => {
+      pasteChipMemory.suppress();
+      setClipboardImage(false);
+    };
     const pasteFromClipboard = useRef<() => Promise<boolean>>(async () => false);
     pasteFromClipboard.current = async () => {
       const source = pasteSourceRef.current;
       if (!source) return false;
-      setClipboardImage(false);
+      // Hidden for this clipboard from now on, whatever the outcome (a
+      // refused Allow Paste included): no nagging with the same image.
+      dismissPasteChip();
       let file: ComposerLocalFile | null;
       try {
         file = await source.getImage();
@@ -525,7 +554,7 @@ export const MessageComposer = forwardRef<MessageComposerHandle, MessageComposer
               <Text style={[styles.pasteText, { color: theme.colors.text }]}>Paste image</Text>
             </Pressable>
             <Pressable
-              onPress={() => setClipboardImage(false)}
+              onPress={dismissPasteChip}
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel="Dismiss"
