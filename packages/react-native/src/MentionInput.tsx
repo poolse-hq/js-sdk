@@ -84,6 +84,8 @@ export const MentionInput = forwardRef<MessageComposerHandle, MentionInputProps>
       ref,
       (): MessageComposerHandle => ({
         addFiles: (inputs) => composerRef.current?.addFiles(inputs),
+        addLocalFiles: async (files) => composerRef.current?.addLocalFiles(files),
+        pasteImage: async () => (await composerRef.current?.pasteImage()) ?? false,
         focus: () => composerRef.current?.focus(),
         clear: () => composerRef.current?.clear(),
         getText: () => composerRef.current?.getText() ?? '',

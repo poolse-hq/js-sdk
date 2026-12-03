@@ -120,8 +120,9 @@ type ThreadHooks = Pick<
 const SHEET_HEIGHT_FRACTION = 0.88;
 
 /**
- * Bottom-sheet modal for thread replies. Pull the drag handle / header
- * down to dismiss; tap the backdrop or close button too. The composer
+ * Bottom-sheet modal for thread replies. Pull the drag handle, the
+ * header or the root message down to dismiss, or the replies once they
+ * are scrolled to the top; tap the backdrop or close button too. The composer
  * inside the sheet supports attachments (paperclip → picker, shared
  * upload queue) and the reply rows support reactions, swipe-to-reply,
  * long-press actions, edit, delete — same surface as ConversationView.
@@ -380,10 +381,10 @@ function ThreadSheet({
           theme.shadows.lg,
         ]}
       >
-        {/* Wrap the header + drag pill in the pan handler so users can
-            pull from a comfortable 60-pt-tall strip — the bare 16-pt
-            pill on its own was nearly invisible to fingers. */}
-        <View {...panHandlers}>
+        {/* The handle and the header are one drag zone (B011): a pull
+            from anywhere on them closes the sheet, not only from the ×.
+            collapsable={false} keeps it a real view on every platform. */}
+        <View {...panHandlers} collapsable={false}>
           <View style={styles.dragHandle}>
             <View style={[styles.dragPill, { backgroundColor: theme.colors.textSubtle }]} />
           </View>
@@ -453,12 +454,20 @@ function ThreadSheet({
           behavior="padding"
           keyboardVerticalOffset={gutter}
         >
-          <View style={[styles.rootPreview, { backgroundColor: theme.colors.surfaceAlt }]}>
+          {/* The root message under the header drags the sheet too. */}
+          <View
+            {...panHandlers}
+            collapsable={false}
+            style={[styles.rootPreview, { backgroundColor: theme.colors.surfaceAlt }]}
+          >
             {rootContent ?? rootRow}
           </View>
 
-          <View style={styles.listWrap} {...listPanHandlers}>
+          <View style={styles.listWrap} {...listPanHandlers} collapsable={false}>
             <MessageList
+              // No rubber-banding at the top: a pull there moves the sheet,
+              // not the list (B011).
+              bounces={false}
               onAtOldestChange={(top) => {
                 listAtTop.current = top;
               }}
@@ -523,6 +532,9 @@ function ThreadSheet({
               setPickerOpen(true);
             }}
             {...hooks.composerProps}
+            {...(hooks.maxFileSize !== undefined ? { maxFileSize: hooks.maxFileSize } : {})}
+            {...(hooks.acceptedFileTypes ? { acceptedFileTypes: hooks.acceptedFileTypes } : {})}
+            onAttachError={hooks.composerProps?.onAttachError ?? setAttachError}
             editingMessage={editingMessage}
             onCancelEdit={() => setEditingId(null)}
             onSaveEdit={async (body) => {

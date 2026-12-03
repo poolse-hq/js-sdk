@@ -164,6 +164,8 @@ export {
   type MessageComposerProps,
   type MessageComposerHandle,
 } from './MessageComposer.js';
+export { expoClipboardImageSource } from './clipboardImage.js';
+export type { ClipboardImageSource, ComposerLocalFile } from './internal/pasteImage.js';
 export {
   CommandSuggestions,
   DlpWarningSheet,

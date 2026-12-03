@@ -4,6 +4,38 @@ All notable changes to `@poolse/react-native` are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [semver](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- Paste image in the composer (B008): a React Native text field only pastes
+  text, so with a screenshot on the clipboard iOS shows no Paste at all. While
+  the field has focus and the clipboard holds an image, a "Paste image" chip
+  shows above it; a tap attaches the image like a picked photo (shrunk to
+  WebP, the size and type rules applied). On by default, read with
+  `expo-clipboard` (already a peer dependency). New composer props
+  `pasteImage?: boolean | ClipboardImageSource`, `maxFileSize`,
+  `acceptedFileTypes`, `onAttachError` (`ConversationView` and `ThreadView`
+  set the last three); `MessageComposerHandle` gains
+  `addLocalFiles(files: ComposerLocalFile[])` (device files or `data:` URIs,
+  the picker's path) and `pasteImage()`. Exports `expoClipboardImageSource`,
+  `ClipboardImageSource`, `ComposerLocalFile`.
+
+### Fixed
+
+- Swipes on messages work in every layout (B012 / B028): they existed only in
+  the `bubbles` row, so a chat with `layout="list"` or `"compact"` (the poolse
+  app's default appearance is `list`) had none. The list and compact rows now
+  move with the finger, show the hint and the tray, with the same
+  `swipeActions`. The list holds still while a row is swiped.
+- The thread sheet closes when pulled down from anywhere on its handle or
+  header, or from the root message, not only from the close button (B011).
+  The drag zone takes the touch when it starts (it waited for a move, which
+  only reached it when the touch began on a button); the pull-down
+  responders no longer get rebuilt on a parent's re-render, which dropped
+  a drag in progress; the replies don't rubber-band at the top, so a pull
+  there moves the sheet. Same in `GroupDetailsSheet` and the user picker.
+
 ## [3.12.0] - 2026-12-02
 
 ### Added

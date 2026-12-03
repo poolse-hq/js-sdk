@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState, type ReactElement } from 'rea
 
 import { indexOfMessage } from './internal/messageFocus.js';
 import { atOldestEnd } from './internal/sheetDrag.js';
+import { SwipeScrollLock } from './internal/useMessageSwipe.js';
 import { PoolseIcon } from './primitives/PoolseIcon.js';
 import { useTheme } from './theme/PoolseTheme.js';
 
@@ -69,6 +70,8 @@ export interface MessageListProps {
    * close it (B011). Also true while everything fits.
    */
   onAtOldestChange?: (atOldest: boolean) => void;
+  /** iOS rubber-banding past the ends. Default true; a sheet turns it off. */
+  bounces?: boolean;
 }
 
 // How far above the bottom (in pixels — the list is inverted, so
@@ -99,10 +102,13 @@ export function MessageList({
   scrollRequest = 0,
   onVisibleItemsChange,
   onAtOldestChange,
+  bounces = true,
 }: MessageListProps) {
   const theme = useTheme();
   const flatListRef = useRef<FlatList<MessageListItem>>(null);
   const [atBottom, setAtBottom] = useState(true);
+  // A row being swiped sideways holds the list still (B012).
+  const [swiping, setSwiping] = useState(false);
   const [newCount, setNewCount] = useState(0);
   const lastTailIdRef = useRef<string | null>(null);
 
@@ -243,64 +249,68 @@ export function MessageList({
   }
 
   return (
-    <View style={styles.root}>
-      <FlatList
-        ref={flatListRef}
-        inverted
-        data={data}
-        keyExtractor={(item) => (item.kind === 'msg' ? item.msg.id : item.id)}
-        renderItem={handleRender}
-        onEndReached={hasMore ? onLoadMore : undefined}
-        onEndReachedThreshold={0.3}
-        onScrollToIndexFailed={onScrollToIndexFailed}
-        onScroll={handleScroll}
-        onLayout={(e) => {
-          metrics.current.height = e.nativeEvent.layout.height;
-          reportOldest();
-        }}
-        onContentSizeChange={(_w, h) => {
-          metrics.current.content = h;
-          reportOldest();
-        }}
-        onViewableItemsChanged={onViewableItemsChanged}
-        viewabilityConfig={VIEWABILITY}
-        scrollEventThrottle={32}
-        // `inverted` flips the list, so FlatList's ListHeaderComponent
-        // renders at the bottom of the screen (above the latest message,
-        // next to the composer) and ListFooterComponent renders at the
-        // top (above the oldest message). That matches our prop names.
-        ListHeaderComponent={ListHeader}
-        ListFooterComponent={
-          <View>
-            {hasMore && loading ? (
-              <ActivityIndicator color={theme.colors.textSubtle} style={{ marginVertical: 8 }} />
-            ) : null}
-            {ListFooter}
-          </View>
-        }
-        style={{ backgroundColor: theme.colors.background }}
-        contentContainerStyle={{ paddingVertical: 8 }}
-      />
+    <SwipeScrollLock.Provider value={setSwiping}>
+      <View style={styles.root}>
+        <FlatList
+          ref={flatListRef}
+          inverted
+          scrollEnabled={!swiping}
+          bounces={bounces}
+          data={data}
+          keyExtractor={(item) => (item.kind === 'msg' ? item.msg.id : item.id)}
+          renderItem={handleRender}
+          onEndReached={hasMore ? onLoadMore : undefined}
+          onEndReachedThreshold={0.3}
+          onScrollToIndexFailed={onScrollToIndexFailed}
+          onScroll={handleScroll}
+          onLayout={(e) => {
+            metrics.current.height = e.nativeEvent.layout.height;
+            reportOldest();
+          }}
+          onContentSizeChange={(_w, h) => {
+            metrics.current.content = h;
+            reportOldest();
+          }}
+          onViewableItemsChanged={onViewableItemsChanged}
+          viewabilityConfig={VIEWABILITY}
+          scrollEventThrottle={32}
+          // `inverted` flips the list, so FlatList's ListHeaderComponent
+          // renders at the bottom of the screen (above the latest message,
+          // next to the composer) and ListFooterComponent renders at the
+          // top (above the oldest message). That matches our prop names.
+          ListHeaderComponent={ListHeader}
+          ListFooterComponent={
+            <View>
+              {hasMore && loading ? (
+                <ActivityIndicator color={theme.colors.textSubtle} style={{ marginVertical: 8 }} />
+              ) : null}
+              {ListFooter}
+            </View>
+          }
+          style={{ backgroundColor: theme.colors.background }}
+          contentContainerStyle={{ paddingVertical: 8 }}
+        />
 
-      {!atBottom && newCount > 0 ? (
-        <Pressable
-          onPress={scrollToBottom}
-          style={[
-            styles.jumpButton,
-            {
-              backgroundColor: theme.colors.accent,
-            },
-            theme.shadows.sm,
-          ]}
-          accessibilityLabel={`${newCount} new ${newCount === 1 ? 'message' : 'messages'}, jump to latest`}
-        >
-          <PoolseIcon name="chevron-down" size={14} color={theme.colors.accentText} />
-          <Text style={[styles.jumpText, { color: theme.colors.accentText }]}>
-            {newCount} new {newCount === 1 ? 'message' : 'messages'}
-          </Text>
-        </Pressable>
-      ) : null}
-    </View>
+        {!atBottom && newCount > 0 ? (
+          <Pressable
+            onPress={scrollToBottom}
+            style={[
+              styles.jumpButton,
+              {
+                backgroundColor: theme.colors.accent,
+              },
+              theme.shadows.sm,
+            ]}
+            accessibilityLabel={`${newCount} new ${newCount === 1 ? 'message' : 'messages'}, jump to latest`}
+          >
+            <PoolseIcon name="chevron-down" size={14} color={theme.colors.accentText} />
+            <Text style={[styles.jumpText, { color: theme.colors.accentText }]}>
+              {newCount} new {newCount === 1 ? 'message' : 'messages'}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </SwipeScrollLock.Provider>
   );
 }
 

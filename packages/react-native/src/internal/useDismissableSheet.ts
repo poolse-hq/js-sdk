@@ -44,6 +44,15 @@ export function useDismissableSheet({
 }: Options) {
   const atTopRef = useRef(isListAtTop);
   atTopRef.current = isListAtTop;
+  // Read through refs: the responders must outlive renders. Rebuilt
+  // mid-drag (a new onClose from a parent re-render), the new one has a
+  // fresh gesture state and the drag goes nowhere.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const heightRef = useRef(sheetHeight);
+  heightRef.current = sheetHeight;
+  const thresholdRef = useRef(dismissThreshold);
+  thresholdRef.current = dismissThreshold;
   const translateY = useRef(new Animated.Value(0)).current;
 
   const { panResponder, listResponder } = useMemo(() => {
@@ -61,7 +70,8 @@ export function useDismissableSheet({
         translateY.setValue(Math.max(0, g.dy));
       },
       onPanResponderRelease: (_: unknown, g: PanResponderGestureState) => {
-        const committed = g.dy > sheetHeight * dismissThreshold || g.vy > 0.6;
+        const sheetHeight = heightRef.current;
+        const committed = g.dy > sheetHeight * thresholdRef.current || g.vy > 0.6;
         if (committed) {
           // Animate the sheet off-screen, THEN fire onClose. Without
           // this the modal's own slide-out + our reset would fight.
@@ -71,7 +81,7 @@ export function useDismissableSheet({
             useNativeDriver: true,
           }).start(() => {
             translateY.setValue(0);
-            onClose();
+            onCloseRef.current();
           });
         } else {
           settle();
@@ -80,10 +90,16 @@ export function useDismissableSheet({
       onPanResponderTerminate: settle,
     };
     return {
+      // The handle and header (B011): the whole strip is the drag zone.
+      // It takes the touch as it starts, so a pull from anywhere on it
+      // drags (claiming only on move, it moved only when the drag began
+      // on a button such as the close ×). Buttons inside still get their
+      // taps: the deepest view asked first wins, and a moving drag takes
+      // the touch from them.
       panResponder: PanResponder.create({
-        // Only claim on clear downward intent. Lets the FlatList
-        // inside the sheet handle vertical scrolls upward.
+        onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && g.dy > Math.abs(g.dx),
+        onPanResponderTerminationRequest: () => false,
         ...follow,
       }),
       // On the list: take the drag before the list does, but only once
@@ -95,7 +111,7 @@ export function useDismissableSheet({
         ...follow,
       }),
     };
-  }, [onClose, sheetHeight, dismissThreshold, translateY]);
+  }, [translateY]);
 
   return {
     translateY,

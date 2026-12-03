@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { AttachmentUploadInput, Message, MessageCreateRequest, Uuid } from '@poolse/sdk';
 import {
   applyFormat,
@@ -22,7 +22,10 @@ import { CommandSuggestions, DlpWarningSheet, FormattingToolbar } from './Compos
 import { EmojiPicker } from './EmojiPicker.js';
 import { PoolseIcon } from './primitives/PoolseIcon.js';
 import { UploadQueueStrip } from './UploadQueueStrip.js';
-import { useSharedUpload } from './internal/uploadContext.js';
+import { useSharedUpload, useUploadPreview } from './internal/uploadContext.js';
+import { enqueueInputs, localFilesToInputs } from './AttachmentPicker.js';
+import { expoClipboardImageSource } from './clipboardImage.js';
+import type { ClipboardImageSource, ComposerLocalFile } from './internal/pasteImage.js';
 import { useSafeInsets } from './internal/safeArea.js';
 import { useKeyboardOpen } from './internal/useKeyboardOpen.js';
 import { useTheme } from './theme/PoolseTheme.js';
@@ -97,6 +100,21 @@ export interface MessageComposerProps {
   onMic?: () => void;
   /** Drawn instead of the input row while set, e.g. a voice recording's bar. */
   recordingBar?: ReactNode;
+  /**
+   * A "Paste image" chip above the input while the clipboard holds an
+   * image (B008): a React Native text field only pastes text, so a
+   * screenshot never shows Paste in its menu. Default `true`, reading
+   * the clipboard with `expo-clipboard`; pass a `ClipboardImageSource`
+   * to read it another way, or `false` to hide the chip. Needs
+   * `attachments`.
+   */
+  pasteImage?: boolean | ClipboardImageSource;
+  /** Largest file `addLocalFiles` / Paste image accept, in bytes. `ConversationView` sets it. */
+  maxFileSize?: number;
+  /** Accepted types for `addLocalFiles` / Paste image. `ConversationView` sets it. */
+  acceptedFileTypes?: string[];
+  /** A file from `addLocalFiles` / Paste image was refused or couldn't be read: a sentence to show. */
+  onAttachError?: (message: string) => void;
 }
 
 /**
@@ -143,6 +161,14 @@ export interface ComposerSendOptions {
 export interface MessageComposerHandle {
   /** Enqueue ready-to-upload inputs. The picker component is the usual caller; this is the escape hatch. */
   addFiles: (inputs: AttachmentUploadInput[]) => void;
+  /**
+   * Attach files on the device or `data:` URIs (a share sheet, the
+   * app's own clipboard read) the way the picker does: images shrink to
+   * WebP, the size / type rules apply, a refusal goes to `onAttachError`.
+   */
+  addLocalFiles: (files: readonly ComposerLocalFile[]) => Promise<void>;
+  /** Attach the clipboard's image, as the Paste image chip does. Resolves false when there was none. */
+  pasteImage: () => Promise<boolean>;
   focus: () => void;
   /** Empty the input. Queued files stay. */
   clear: () => void;
@@ -181,6 +207,10 @@ export const MessageComposer = forwardRef<MessageComposerHandle, MessageComposer
       commands,
       onMic,
       recordingBar,
+      pasteImage = true,
+      maxFileSize,
+      acceptedFileTypes,
+      onAttachError,
     },
     ref,
   ) {
@@ -215,7 +245,81 @@ export const MessageComposer = forwardRef<MessageComposerHandle, MessageComposer
     };
     const keyboardOpen = useKeyboardOpen();
     const upload = useSharedUpload();
+    const { setPreview } = useUploadPreview();
     const insets = useSafeInsets();
+
+    // Files from the app or the clipboard, through the picker's path.
+    const attachLocal = useRef<(files: readonly ComposerLocalFile[]) => Promise<void>>(
+      async () => undefined,
+    );
+    attachLocal.current = async (files) => {
+      if (!attachments || files.length === 0) return;
+      try {
+        const inputs = await localFilesToInputs(files);
+        const rejected = enqueueInputs(inputs, {
+          upload,
+          setPreview,
+          ...(maxFileSize !== undefined ? { maxFileSize } : {}),
+          ...(acceptedFileTypes ? { acceptedTypes: acceptedFileTypes } : {}),
+        });
+        if (rejected.length > 0) {
+          onAttachError?.(
+            rejected.length === 1 ? rejected[0]! : `${rejected.length} files couldn't be attached.`,
+          );
+        }
+      } catch (err) {
+        console.warn('[poolse/composer] attach failed:', err);
+        onAttachError?.("Couldn't attach that file. Try again.");
+      }
+    };
+
+    // Paste image (B008): look at the clipboard when the field gains
+    // focus and when the app comes back to the front while it has it.
+    const pasteSource: ClipboardImageSource | null =
+      !attachments || pasteImage === false
+        ? null
+        : pasteImage === true
+          ? expoClipboardImageSource
+          : pasteImage;
+    const pasteSourceRef = useRef(pasteSource);
+    pasteSourceRef.current = pasteSource;
+    const [focused, setFocused] = useState(false);
+    const canPaste = !!pasteSource;
+    const [clipboardImage, setClipboardImage] = useState(false);
+    const checkClipboard = useRef(() => undefined as void);
+    checkClipboard.current = () => {
+      const source = pasteSourceRef.current;
+      if (!source) return;
+      void source
+        .hasImage()
+        .then(setClipboardImage)
+        .catch(() => setClipboardImage(false));
+    };
+    useEffect(() => {
+      if (!focused || !canPaste) return;
+      checkClipboard.current();
+      const sub = AppState.addEventListener('change', (state) => {
+        if (state === 'active') checkClipboard.current();
+      });
+      return () => sub.remove();
+    }, [focused, canPaste]);
+    const pasteFromClipboard = useRef<() => Promise<boolean>>(async () => false);
+    pasteFromClipboard.current = async () => {
+      const source = pasteSourceRef.current;
+      if (!source) return false;
+      setClipboardImage(false);
+      let file: ComposerLocalFile | null;
+      try {
+        file = await source.getImage();
+      } catch (err) {
+        console.warn('[poolse/composer] clipboard read failed:', err);
+        onAttachError?.("Couldn't read the image from the clipboard.");
+        return false;
+      }
+      if (!file) return false;
+      await attachLocal.current([file]);
+      return true;
+    };
 
     useImperativeHandle(
       ref,
@@ -226,6 +330,8 @@ export const MessageComposer = forwardRef<MessageComposerHandle, MessageComposer
             void upload.upload(input);
           }
         },
+        addLocalFiles: (files) => attachLocal.current(files),
+        pasteImage: () => pasteFromClipboard.current(),
         focus: () => inputRef.current?.focus(),
         clear: () => {
           if (!controlled) setInnerValue('');
@@ -406,6 +512,29 @@ export const MessageComposer = forwardRef<MessageComposerHandle, MessageComposer
 
         {attachments && !isEditing ? <UploadQueueStrip /> : null}
 
+        {pasteSource && clipboardImage && focused && !isEditing && !recordingBar ? (
+          <View style={styles.pasteRow}>
+            <Pressable
+              onPress={() => void pasteFromClipboard.current()}
+              style={[styles.pasteChip, { backgroundColor: theme.colors.surfaceAlt }]}
+              accessibilityRole="button"
+              accessibilityLabel="Paste image from the clipboard"
+              hitSlop={4}
+            >
+              <PoolseIcon name="image" size={16} color={theme.colors.accent} label={null} />
+              <Text style={[styles.pasteText, { color: theme.colors.text }]}>Paste image</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setClipboardImage(false)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss"
+            >
+              <PoolseIcon name="close" size={14} color={theme.colors.textMuted} label={null} />
+            </Pressable>
+          </View>
+        ) : null}
+
         {isEditing ? null : accessory}
 
         {!isEditing && commands ? (
@@ -468,6 +597,8 @@ export const MessageComposer = forwardRef<MessageComposerHandle, MessageComposer
                 setCursor(e.nativeEvent.selection.end);
                 if (!isEditing) onSelectionChange?.(e.nativeEvent.selection);
               }}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
               placeholder={placeholder}
               accessibilityLabel={placeholder}
               placeholderTextColor={theme.colors.textSubtle}
@@ -656,6 +787,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  pasteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingBottom: 6,
+  },
+  pasteChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  pasteText: { fontSize: 13.5, fontWeight: '600' },
   replyChip: {
     flexDirection: 'row',
     alignItems: 'center',

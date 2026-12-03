@@ -344,7 +344,7 @@ export interface ConversationViewProps {
    */
   confirmDelete?: ConfirmDelete;
   /**
-   * What swiping a message does (`bubbles` layout), here and in the
+   * What swiping a message does, in every layout, here and in the
    * thread sheet: `{ right?, left? }`, each `'quote'`, `'thread'`,
    * `'actions'` or `'none'`. Defaults to `{ right: 'quote', left: 'actions' }`
    * — swipe right to quote-reply, left for Reply in thread / Edit / Delete.
@@ -531,6 +531,8 @@ export function ConversationView({
     composerHandle,
     (): MessageComposerHandle => ({
       addFiles: (inputs) => composerRef.current?.addFiles(inputs),
+      addLocalFiles: async (files) => composerRef.current?.addLocalFiles(files),
+      pasteImage: async () => (await composerRef.current?.pasteImage()) ?? false,
       focus: () => composerRef.current?.focus(),
       clear: () => composerRef.current?.clear(),
       getText: () => composerRef.current?.getText() ?? '',
@@ -1132,6 +1134,10 @@ export function ConversationView({
       onCancelReply: () => setReplyingTo(null),
       ...(labelFor ? { labelFor } : {}),
       attachments,
+      // Paste image / addLocalFiles: the picker's rules, refusals shown like its.
+      ...(maxFileSize !== undefined ? { maxFileSize } : {}),
+      ...(acceptedFileTypes ? { acceptedFileTypes } : {}),
+      onAttachError: appComposerProps?.onAttachError ?? setNotice,
       keyboardOffset,
       editingMessage,
       onCancelEdit: () => setEditingId(null),
@@ -1167,6 +1173,8 @@ export function ConversationView({
       appComposerProps,
       drafts,
       storage,
+      maxFileSize,
+      acceptedFileTypes,
     ],
   );
 

@@ -20,7 +20,13 @@ import { PoolseIcon } from './primitives/PoolseIcon.js';
 import { EDGE_TO_EDGE_MODAL } from './internal/edgeToEdge.js';
 import { useSafeInsets } from './internal/safeArea.js';
 import { useSharedUpload, useUploadPreview } from './internal/uploadContext.js';
-import { pickedFileRejection } from './internal/uploadRules.js';
+import { pickedFileRejection, type UploadRules } from './internal/uploadRules.js';
+import {
+  dataUriBytes,
+  dataUriType,
+  pastedImageName,
+  type ComposerLocalFile,
+} from './internal/pasteImage.js';
 import { useTheme } from './theme/PoolseTheme.js';
 
 export interface AttachmentPickerProps {
@@ -91,38 +97,12 @@ export function AttachmentPicker({
     try {
       const adapter = onPickInputs ?? ((k: typeof kind) => defaultAdapter(k, { multiple }));
       const inputs = await adapter(kind);
-      const rejected: string[] = [];
-      for (const input of inputs) {
-        // Photos were converted to WebP: the host's accepted types are
-        // checked against what was picked too, the size against what
-        // will be uploaded.
-        const source = (input as { _source?: { contentType: string; filename?: string | null } })
-          ._source;
-        const why = pickedFileRejection(
-          {
-            contentType: input.contentType,
-            byteSize: input.byteSize,
-            filename: input.filename ?? null,
-            ...(source ? { source } : {}),
-          },
-          {
-            ...(maxFileSize !== undefined ? { maxFileSize } : {}),
-            ...(acceptedTypes ? { acceptedTypes } : {}),
-          },
-        );
-        if (why) {
-          rejected.push(why);
-          continue;
-        }
-        // Stash the original local URI on the shared context so the
-        // UploadQueueStrip can render a real thumbnail. The SDK only
-        // sees the Blob from here on out.
-        const previewUri = (input as { _previewUri?: string })._previewUri ?? null;
-        if (previewUri && input.filename) {
-          setPreview(input.filename, previewUri);
-        }
-        void upload.upload(input as never);
-      }
+      const rejected = enqueueInputs(inputs, {
+        upload,
+        setPreview,
+        ...(maxFileSize !== undefined ? { maxFileSize } : {}),
+        ...(acceptedTypes ? { acceptedTypes } : {}),
+      });
       if (rejected.length > 0) {
         onError?.(
           rejected.length === 1 ? rejected[0]! : `${rejected.length} files couldn't be attached.`,
@@ -313,6 +293,118 @@ function guessImageType(filename: string | null | undefined): string {
   if (ext === 'gif') return 'image/gif';
   if (ext === 'webp') return 'image/webp';
   return 'image/jpeg';
+}
+
+/**
+ * Queues prepared inputs on the shared upload queue, checking each
+ * against the rules first. Returns why each refused one was refused.
+ */
+export function enqueueInputs(
+  inputs: readonly unknown[],
+  ctx: UploadRules & {
+    upload: ReturnType<typeof useSharedUpload>;
+    setPreview: (filename: string, uri: string) => void;
+  },
+): string[] {
+  const rejected: string[] = [];
+  for (const raw of inputs) {
+    const input = raw as {
+      contentType: string;
+      byteSize: number;
+      filename?: string;
+      _previewUri?: string;
+      _source?: { contentType: string; filename?: string | null };
+    };
+    // Photos were converted to WebP: the host's accepted types are
+    // checked against what was picked too, the size against what
+    // will be uploaded.
+    const why = pickedFileRejection(
+      {
+        contentType: input.contentType,
+        byteSize: input.byteSize,
+        filename: input.filename ?? null,
+        ...(input._source ? { source: input._source } : {}),
+      },
+      {
+        ...(ctx.maxFileSize !== undefined ? { maxFileSize: ctx.maxFileSize } : {}),
+        ...(ctx.acceptedTypes ? { acceptedTypes: ctx.acceptedTypes } : {}),
+      },
+    );
+    if (why) {
+      rejected.push(why);
+      continue;
+    }
+    // Stash the original local URI on the shared context so the
+    // UploadQueueStrip can render a real thumbnail. The SDK only
+    // sees the bytes from here on out.
+    if (input._previewUri && input.filename) ctx.setPreview(input.filename, input._previewUri);
+    void ctx.upload.upload(input as never);
+  }
+  return rejected;
+}
+
+/**
+ * Turns files on the device (or `data:` URIs, e.g. a pasted image) into
+ * upload inputs the way the picker does: images shrink to WebP, other
+ * files go up as they are.
+ */
+export async function localFilesToInputs(files: readonly ComposerLocalFile[]) {
+  return Promise.all(
+    files.map(async (file) => {
+      const isData = file.uri.startsWith('data:');
+      const mimeType = (
+        file.mimeType ??
+        (isData ? dataUriType(file.uri) : null) ??
+        ''
+      ).toLowerCase();
+      const name =
+        file.name ??
+        (mimeType.startsWith('image/') ? pastedImageName(mimeType) : `file-${Date.now()}`);
+      if (
+        mimeType.startsWith('image/') ||
+        (!mimeType && /\.(png|jpe?g|gif|webp|heic|heif)$/i.test(name))
+      ) {
+        try {
+          const compressed = await compressImage({
+            uri: file.uri,
+            ...(file.width ? { width: file.width } : {}),
+            ...(file.height ? { height: file.height } : {}),
+            filename: name,
+          });
+          return {
+            body: compressed.blob,
+            contentType: compressed.contentType,
+            byteSize: compressed.blob.size,
+            filename: compressed.filename,
+            _previewUri: file.uri,
+            _source: { contentType: mimeType || guessImageType(name), filename: name },
+          };
+        } catch (err) {
+          console.warn('[poolse/attach] image compression failed, sending original:', err);
+        }
+      }
+      if (isData) {
+        // React Native can't fetch a data: URI on Android; its fetch
+        // uploads the bytes as they are.
+        const bytes = dataUriBytes(file.uri);
+        return {
+          body: bytes as unknown as Blob,
+          contentType: mimeType || 'application/octet-stream',
+          byteSize: bytes.byteLength,
+          filename: name,
+          _previewUri: file.uri,
+        };
+      }
+      const blob = await uriToBlob(file.uri);
+      return {
+        body: blob,
+        contentType: mimeType || blob.type || 'application/octet-stream',
+        byteSize: blob.size || file.size || 0,
+        filename: name,
+        _previewUri: file.uri,
+      };
+    }),
+  );
 }
 
 class PermissionDeniedError extends Error {}

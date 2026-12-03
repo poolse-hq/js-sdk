@@ -49,6 +49,7 @@ import { messageA11yLabel } from './internal/a11y.js';
 import { SendStatus } from './SendStatus.js';
 import { ThreadSummary } from './ThreadSummary.js';
 import { ignoreRolledBack } from './internal/errors.js';
+import { SwipeHints, SwipeMover, SwipeTray, useMessageSwipe } from './internal/useMessageSwipe.js';
 import { useTheme } from './theme/PoolseTheme.js';
 
 const GUTTER = 40;
@@ -89,6 +90,7 @@ export function FlatMessageRow({
   editHistory = true,
   onRetrySend,
   onDiscardSend,
+  swipeActions,
 }: MessageRowProps & { layout: 'list' | 'compact' }) {
   const theme = useTheme();
   const { width: screenWidth } = useWindowDimensions();
@@ -130,7 +132,21 @@ export function FlatMessageRow({
   // Unsent (outbox): not on the server yet, so nothing to act on.
   const inert = deleted || !!msg.local_status;
   const time = formatMessageTime(msg.inserted_at, timeFormat);
+  // The same sideways swipe as the bubble row: the whole line moves.
+  const sw = useMessageSwipe({
+    swipeActions,
+    disabled: isEditing || inert,
+    isSelf,
+    quotations,
+    threads,
+    actions,
+    onQuote,
+    onOpenThread,
+    onStartEdit,
+    onDelete,
+  });
   const openActions = () => {
+    sw.closeTray();
     if (actions && !inert) setActionsOpen(true);
   };
   const text = { fontFamily: theme.fonts.body, color: theme.colors.text };
@@ -419,32 +435,37 @@ export function FlatMessageRow({
         isEditing ? styles.rowEditing : null,
       ]}
     >
-      <Pressable
-        onLongPress={openActions}
-        style={[styles.line, compact ? styles.lineCompact : null]}
-        accessibilityLabel={messageA11yLabel(msg, senderName, isSelf)}
-        {...(actions && !inert
-          ? {
-              accessibilityHint: 'Long press for message actions',
-              accessibilityActions: [{ name: 'longpress', label: 'Message actions' }],
-              onAccessibilityAction: openActions,
-            }
-          : {})}
-      >
-        {compact ? (
-          <>
-            {timeText(false)}
-            {avatar ? <View style={styles.avatarCompact}>{avatar}</View> : null}
-            {renderSlot(slots?.header, ctx, header)}
-            {content}
-          </>
-        ) : (
-          <>
-            <View style={styles.gutter}>{isRunStart ? avatar : timeText(true)}</View>
-            {content}
-          </>
-        )}
-      </Pressable>
+      <SwipeHints s={sw} inset={4} />
+      <SwipeMover s={sw}>
+        <Pressable
+          onLongPress={openActions}
+          {...(sw.trayOpen ? { onPress: sw.closeTray } : {})}
+          style={[styles.line, compact ? styles.lineCompact : null]}
+          accessibilityLabel={messageA11yLabel(msg, senderName, isSelf)}
+          {...(actions && !inert
+            ? {
+                accessibilityHint: 'Long press for message actions',
+                accessibilityActions: [{ name: 'longpress', label: 'Message actions' }],
+                onAccessibilityAction: openActions,
+              }
+            : {})}
+        >
+          {compact ? (
+            <>
+              {timeText(false)}
+              {avatar ? <View style={styles.avatarCompact}>{avatar}</View> : null}
+              {renderSlot(slots?.header, ctx, header)}
+              {content}
+            </>
+          ) : (
+            <>
+              <View style={styles.gutter}>{isRunStart ? avatar : timeText(true)}</View>
+              {content}
+            </>
+          )}
+        </Pressable>
+      </SwipeMover>
+      <SwipeTray s={sw} style={styles.tray} />
       {renderSlot(slots?.actions, ctx, sheet)}
       <RowSheets
         msg={msg}
@@ -559,5 +580,9 @@ const styles = StyleSheet.create({
   reactions: {
     marginTop: 4,
     alignSelf: 'flex-start',
+  },
+  tray: {
+    alignSelf: 'flex-end',
+    marginTop: 4,
   },
 });
