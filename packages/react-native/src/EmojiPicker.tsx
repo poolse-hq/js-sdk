@@ -3,7 +3,6 @@ import { customEmojiToken, searchCustomEmoji, useCustomEmoji } from '@poolse/rea
 import { EmojiGlyph } from './EmojiGlyph.js';
 import {
   KeyboardAvoidingView,
-  Modal,
   Pressable,
   SectionList,
   StyleSheet,
@@ -23,6 +22,7 @@ import { EDGE_TO_EDGE_MODAL } from './internal/edgeToEdge.js';
 import { useSafeInsets } from './internal/safeArea.js';
 import { PoolseIcon } from './primitives/PoolseIcon.js';
 import { useTheme } from './theme/PoolseTheme.js';
+import { TrackedModal } from './internal/TrackedModal.js';
 
 export interface EmojiPickerProps {
   visible: boolean;
@@ -50,7 +50,8 @@ export function EmojiPicker({
   title = 'Pick an emoji',
 }: EmojiPickerProps) {
   return (
-    <Modal
+    <TrackedModal
+      modalId="emoji-picker"
       visible={visible}
       transparent
       animationType="slide"
@@ -60,7 +61,7 @@ export function EmojiPicker({
       {visible ? (
         <PickerSheet onClose={onClose} onPick={onPick} keepOpen={keepOpen} title={title} />
       ) : null}
-    </Modal>
+    </TrackedModal>
   );
 }
 

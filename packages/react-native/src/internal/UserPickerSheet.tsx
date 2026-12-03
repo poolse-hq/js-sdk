@@ -4,7 +4,6 @@ import {
   FlatList,
   Image,
   KeyboardAvoidingView,
-  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -20,6 +19,7 @@ import { useSafeInsets } from './safeArea.js';
 import { useDismissableSheet } from './useDismissableSheet.js';
 import { useKeyboardOpen } from './useKeyboardOpen.js';
 import { useTheme } from '../theme/PoolseTheme.js';
+import { TrackedModal } from './TrackedModal.js';
 
 export interface InboxUser {
   /** The user's external_id (the same id you mint JWTs with). */
@@ -140,7 +140,8 @@ export function UserPickerSheet({
   };
 
   return (
-    <Modal
+    <TrackedModal
+      modalId="user-picker"
       visible={visible}
       transparent
       animationType="slide"
@@ -300,7 +301,7 @@ export function UserPickerSheet({
           </KeyboardAvoidingView>
         </Animated.View>
       </View>
-    </Modal>
+    </TrackedModal>
   );
 }
 

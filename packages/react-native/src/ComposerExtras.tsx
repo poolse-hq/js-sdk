@@ -11,9 +11,10 @@ import {
   type FormatKind,
   type SlashCommand,
 } from '@poolse/react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from './theme/PoolseTheme.js';
+import { TrackedModal } from './internal/TrackedModal.js';
 
 export interface FormattingToolbarProps {
   onFormat: (kind: FormatKind) => void;
@@ -169,7 +170,13 @@ export function DlpWarningSheet({ outcome, onSendAnyway, onEdit }: DlpWarningShe
   const theme = useTheme();
   const blocked = outcome.action === 'block';
   return (
-    <Modal transparent visible animationType="fade" onRequestClose={onEdit}>
+    <TrackedModal
+      modalId="dlp-warning"
+      transparent
+      visible
+      animationType="fade"
+      onRequestClose={onEdit}
+    >
       <View style={[styles.scrim, { backgroundColor: theme.colors.overlay }]}>
         <View
           style={[
@@ -224,7 +231,7 @@ export function DlpWarningSheet({ outcome, onSendAnyway, onEdit }: DlpWarningShe
           </View>
         </View>
       </View>
-    </Modal>
+    </TrackedModal>
   );
 }
 

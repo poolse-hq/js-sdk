@@ -1,6 +1,6 @@
 import type { Uuid } from '@poolse/sdk';
 import { QUICK_REACTIONS, useReactions } from '@poolse/react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { EmojiGlyph } from './EmojiGlyph.js';
 import { PoolseIcon } from './primitives/PoolseIcon.js';
@@ -8,6 +8,7 @@ import { EDGE_TO_EDGE_MODAL } from './internal/edgeToEdge.js';
 import { useSafeInsets } from './internal/safeArea.js';
 import { reactionA11yLabel } from './internal/a11y.js';
 import { useTheme } from './theme/PoolseTheme.js';
+import { TrackedModal } from './internal/TrackedModal.js';
 
 export interface ReactionStripProps {
   messageId: Uuid;
@@ -145,7 +146,8 @@ export function ReactionPicker({
   const theme = useTheme();
   const insets = useSafeInsets();
   return (
-    <Modal
+    <TrackedModal
+      modalId="reaction-picker"
       visible={visible}
       transparent
       animationType="fade"
@@ -182,7 +184,7 @@ export function ReactionPicker({
           ))}
         </View>
       </Pressable>
-    </Modal>
+    </TrackedModal>
   );
 }
 

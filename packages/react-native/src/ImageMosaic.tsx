@@ -3,7 +3,6 @@ import { useAttachmentUrl } from '@poolse/react';
 import { useRef, useState } from 'react';
 import {
   Image,
-  Modal,
   PanResponder,
   Pressable,
   StyleSheet,
@@ -16,6 +15,7 @@ import { PoolseIcon } from './primitives/PoolseIcon.js';
 import { EDGE_TO_EDGE_MODAL } from './internal/edgeToEdge.js';
 import { useSafeInsets } from './internal/safeArea.js';
 import { useTheme } from './theme/PoolseTheme.js';
+import { TrackedModal } from './internal/TrackedModal.js';
 
 export interface ImageMosaicProps {
   images: Attachment[];
@@ -190,7 +190,8 @@ export function ImageMosaic({
         ) : null}
       </View>
 
-      <Modal
+      <TrackedModal
+        modalId="image-viewer"
         visible={viewerIndex !== null}
         transparent
         animationType="fade"
@@ -207,7 +208,7 @@ export function ImageMosaic({
             onClose={() => setViewerIndex(null)}
           />
         ) : null}
-      </Modal>
+      </TrackedModal>
     </>
   );
 }

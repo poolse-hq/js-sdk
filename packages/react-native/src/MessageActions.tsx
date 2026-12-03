@@ -1,11 +1,12 @@
 import { QUICK_REACTIONS } from '@poolse/react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PoolseIcon, type IconName } from './primitives/PoolseIcon.js';
 import { messageActionGroups } from './internal/messageActionGroups.js';
 import { EDGE_TO_EDGE_MODAL } from './internal/edgeToEdge.js';
 import { useSafeInsets } from './internal/safeArea.js';
 import { useTheme } from './theme/PoolseTheme.js';
+import { TrackedModal } from './internal/TrackedModal.js';
 
 /** An app's own entry in the long-press menu (`extraActions`). */
 export interface MessageExtraAction {
@@ -122,7 +123,8 @@ export function MessageActions({
   const showEmojiRow = !!onPickReaction && emojis.length > 0;
 
   return (
-    <Modal
+    <TrackedModal
+      modalId="message-actions"
       visible={visible}
       transparent
       animationType="fade"
@@ -221,7 +223,7 @@ export function MessageActions({
           ))}
         </Pressable>
       </Pressable>
-    </Modal>
+    </TrackedModal>
   );
 }
 

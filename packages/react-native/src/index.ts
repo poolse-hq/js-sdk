@@ -326,3 +326,11 @@ export {
 export { ForumPostTitle, ForumPostView, type ForumPostViewProps } from './ForumPostView.js';
 export { EmojiGlyph } from './EmojiGlyph.js';
 export { formatBytes, noteIdFromLink, stripMarkdown } from './internal/plus.js';
+
+// The SDK's own modals, for an app's modal gate (B015).
+export { ModalPresenceProvider } from './internal/TrackedModal.js';
+export {
+  MODAL_DISMISS_FALLBACK_MS,
+  type ModalPresenceEvent,
+  type ModalPresenceState,
+} from './internal/modalPresence.js';

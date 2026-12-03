@@ -1,9 +1,10 @@
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PoolseIcon, type IconName } from '../primitives/PoolseIcon.js';
 import { EDGE_TO_EDGE_MODAL } from '../internal/edgeToEdge.js';
 import { useSafeInsets } from '../internal/safeArea.js';
 import { callColors } from './callTheme.js';
+import { TrackedModal } from '../internal/TrackedModal.js';
 
 export type AudioRouteKind = 'speaker' | 'earpiece' | 'headset' | 'bluetooth' | 'auto';
 
@@ -50,7 +51,8 @@ export function AudioRouteSheet({
   // The device's real insets — the sheet is a modal over the call.
   const insets = useSafeInsets();
   return (
-    <Modal
+    <TrackedModal
+      modalId="audio-route"
       visible={visible}
       transparent
       animationType="fade"
@@ -99,7 +101,7 @@ export function AudioRouteSheet({
           })}
         </Pressable>
       </Pressable>
-    </Modal>
+    </TrackedModal>
   );
 }
 

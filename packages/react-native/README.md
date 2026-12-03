@@ -411,6 +411,26 @@ With `@poolse/native`, a roster entry with `isAgent` is an agent: name it
 { mode: p.agentMode ?? 'notetaker', status: 'live', speaking: false }}
 speaking={p.speaking} />` — never a camera placeholder.
 
+## The SDK's own modals: `onModalChange`
+
+UIKit refuses to present a modal while another is presenting or
+dismissing. An app that queues its own sheets can wait for the SDK's:
+`ConversationView` and `ThreadView` take
+`onModalChange?: (event: ModalPresenceEvent) => void`, called for every
+SDK modal inside them (`id`: `thread`, `group-details`, `message-actions`,
+`emoji-picker`, `reaction-picker`, `edit-history`, `image-viewer`,
+`attachment-picker`, `forward`, `user-picker`, `audio-route`,
+`dlp-warning`; `key`: this instance) with `state` `presenting` →
+`shown` (`onShow`) → `dismissing` → `dismissed` (`onDismiss` on iOS, with a
+1 s backstop; 400 ms after closing on Android or when the modal unmounted,
+`MODAL_DISMISS_FALLBACK_MS`). Other SDK components (`ForwardSheet`,
+`GroupDetailsSheet` on their own…) report to a `ModalPresenceProvider` you
+wrap them in; nested providers both hear each event.
+
+```tsx
+<ConversationView conversationId={id} onModalChange={({ key, state }) => gate.track(key, state)} />
+```
+
 ## Layouts
 
 ```tsx

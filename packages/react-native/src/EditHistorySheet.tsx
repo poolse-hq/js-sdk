@@ -1,20 +1,13 @@
 import type { MessageEdit, Uuid } from '@poolse/sdk';
 import { usePoolse } from '@poolse/react';
 import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { EDGE_TO_EDGE_MODAL } from './internal/edgeToEdge.js';
 import { useSafeInsets } from './internal/safeArea.js';
 import { relativeTime } from './internal/time.js';
 import { useTheme } from './theme/PoolseTheme.js';
+import { TrackedModal } from './internal/TrackedModal.js';
 
 // Messages whose history the server refused (403): the "edited" label
 // stops offering it for the rest of the session.
@@ -97,7 +90,8 @@ export function EditHistorySheet({
   );
 
   return (
-    <Modal
+    <TrackedModal
+      modalId="edit-history"
       visible={visible}
       transparent
       animationType="fade"
@@ -156,7 +150,7 @@ export function EditHistorySheet({
           )}
         </Pressable>
       </Pressable>
-    </Modal>
+    </TrackedModal>
   );
 }
 

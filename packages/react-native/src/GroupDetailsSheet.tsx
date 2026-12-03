@@ -1,14 +1,6 @@
 import type { Uuid } from '@poolse/sdk';
 import { useConversation, useMembers } from '@poolse/react';
-import {
-  Animated,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Avatar } from './primitives/Avatar.js';
 import { MemberList } from './MemberList.js';
@@ -17,6 +9,7 @@ import { EDGE_TO_EDGE_MODAL } from './internal/edgeToEdge.js';
 import { useSafeInsets } from './internal/safeArea.js';
 import { useDismissableSheet } from './internal/useDismissableSheet.js';
 import { useTheme } from './theme/PoolseTheme.js';
+import { TrackedModal } from './internal/TrackedModal.js';
 
 export interface GroupDetailsSheetProps {
   visible: boolean;
@@ -64,7 +57,8 @@ export function GroupDetailsSheet({
   const subtitle = `${members.length} ${members.length === 1 ? 'member' : 'members'}`;
 
   return (
-    <Modal
+    <TrackedModal
+      modalId="group-details"
       visible={visible}
       transparent
       animationType="slide"
@@ -157,7 +151,7 @@ export function GroupDetailsSheet({
           </View>
         </Animated.View>
       </View>
-    </Modal>
+    </TrackedModal>
   );
 }
 

@@ -13,7 +13,6 @@ import { EmptyState } from './EmptyState.js';
 import {
   Animated,
   KeyboardAvoidingView,
-  Modal,
   Pressable,
   StyleSheet,
   Switch,
@@ -42,8 +41,23 @@ import { UploadProvider } from './internal/uploadContext.js';
 import { useDismissableSheet } from './internal/useDismissableSheet.js';
 import type { ChatDensity, ChatLayout, TimeFormat } from './layout.js';
 import { useTheme } from './theme/PoolseTheme.js';
+import { ModalPresenceProvider, TrackedModal } from './internal/TrackedModal.js';
+import type { ModalPresenceEvent } from './internal/modalPresence.js';
 
 export interface ThreadViewProps {
+  /**
+   * Hears the SDK's own modals inside this view (B015) — the thread sheet,
+   * group details, the long-press actions, emoji and reaction pickers, the
+   * image viewer, the attachment picker, edit history, forward, the user
+   * picker, the audio route sheet, the DLP warning: `presenting` when one is
+   * asked for, `shown` once on screen (`onShow`), `dismissing` when closed,
+   * `dismissed` once gone (`onDismiss` on iOS; after the animation's time on
+   * Android or when it unmounted). For an app that queues its own modals,
+   * since UIKit refuses one while another is presenting or dismissing.
+   * Pair events by `key`; `id` says which modal it is.
+   */
+  onModalChange?: (event: ModalPresenceEvent) => void;
+
   visible: boolean;
   /**
    * Mark the thread read on the server while it is open (B021), so it
@@ -135,7 +149,15 @@ const SHEET_HEIGHT_FRACTION = 0.88;
  * sheet top (the gutter), since KAV measures its frame relative to
  * its parent (the sheet), not the screen.
  */
-export function ThreadView({
+export function ThreadView({ onModalChange, ...props }: ThreadViewProps) {
+  return (
+    <ModalPresenceProvider onModalChange={onModalChange}>
+      <ThreadViewModal {...props} />
+    </ModalPresenceProvider>
+  );
+}
+
+function ThreadViewModal({
   markThreadRead = true,
   title = 'Thread',
   rootContent,
@@ -155,9 +177,10 @@ export function ThreadView({
   follow = true,
   alsoSendToChannel = true,
   ...hooks
-}: ThreadViewProps) {
+}: Omit<ThreadViewProps, 'onModalChange'>) {
   return (
-    <Modal
+    <TrackedModal
+      modalId="thread"
       visible={visible}
       transparent
       animationType="slide"
@@ -193,7 +216,7 @@ export function ThreadView({
           hooks={hooks}
         />
       </UploadProvider>
-    </Modal>
+    </TrackedModal>
   );
 }
 

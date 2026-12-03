@@ -1,4 +1,4 @@
-import { Image as RNImage, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image as RNImage, Pressable, StyleSheet, Text, View } from 'react-native';
 // Static imports — Metro's bundle graph can only trace literal
 // `import` / `require` calls. The earlier `new Function('m', 'return
 // import(m)')(name)` trick bypassed Metro entirely, so the picker
@@ -28,6 +28,7 @@ import {
   type ComposerLocalFile,
 } from './internal/pasteImage.js';
 import { useTheme } from './theme/PoolseTheme.js';
+import { TrackedModal } from './internal/TrackedModal.js';
 
 export interface AttachmentPickerProps {
   visible: boolean;
@@ -119,7 +120,8 @@ export function AttachmentPicker({
   };
 
   return (
-    <Modal
+    <TrackedModal
+      modalId="attachment-picker"
       visible={visible}
       transparent
       animationType="slide"
@@ -163,7 +165,7 @@ export function AttachmentPicker({
           </Pressable>
         </View>
       </Pressable>
-    </Modal>
+    </TrackedModal>
   );
 }
 

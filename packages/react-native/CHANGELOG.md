@@ -8,6 +8,17 @@ versions follow [semver](https://semver.org).
 
 ### Added
 
+- `onModalChange` on `ConversationView` and `ThreadView` (B015): every
+  modal the SDK presents inside them — thread sheet, group details,
+  message actions, emoji and reaction pickers, image viewer, attachment
+  picker, edit history, forward, user picker, audio route, DLP warning —
+  reports `{ id, key, state }` with `state` `presenting` / `shown` /
+  `dismissing` / `dismissed` (from `onShow` / `onDismiss`, with timed
+  fallbacks on Android and on unmount), so an app's modal gate can wait for
+  them. `ModalPresenceProvider` for SDK components used on their own;
+  types `ModalPresenceEvent`, `ModalPresenceState`;
+  `MODAL_DISMISS_FALLBACK_MS`. Backward compatible: without the prop
+  nothing changes.
 - Paste image in the composer (B008): a React Native text field only pastes
   text, so with a screenshot on the clipboard iOS shows no Paste at all. While
   the field has focus and the clipboard holds an image, a "Paste image" chip

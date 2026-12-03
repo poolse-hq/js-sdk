@@ -94,6 +94,8 @@ import {
 } from './layout.js';
 import { UploadProvider } from './internal/uploadContext.js';
 import { useTheme } from './theme/PoolseTheme.js';
+import type { ModalPresenceEvent } from './internal/modalPresence.js';
+import { ModalPresenceProvider } from './internal/TrackedModal.js';
 
 // Two messages from the same sender within this many minutes collapse
 // into a visual cluster (tight margin, grouped bubble corners; one
@@ -101,6 +103,19 @@ import { useTheme } from './theme/PoolseTheme.js';
 const GROUP_WINDOW_MINUTES = 5;
 
 export interface ConversationViewProps {
+  /**
+   * Hears the SDK's own modals inside this view (B015) — the thread sheet,
+   * group details, the long-press actions, emoji and reaction pickers, the
+   * image viewer, the attachment picker, edit history, forward, the user
+   * picker, the audio route sheet, the DLP warning: `presenting` when one is
+   * asked for, `shown` once on screen (`onShow`), `dismissing` when closed,
+   * `dismissed` once gone (`onDismiss` on iOS; after the animation's time on
+   * Android or when it unmounted). For an app that queues its own modals,
+   * since UIKit refuses one while another is presenting or dismissing.
+   * Pair events by `key`; `id` says which modal it is.
+   */
+  onModalChange?: (event: ModalPresenceEvent) => void;
+
   conversationId: Uuid;
   emptyState?: ReactElement | string;
   /**
@@ -353,7 +368,15 @@ export interface ConversationViewProps {
   swipeActions?: MessageSwipeActions | false;
 }
 
-export function ConversationView({
+export function ConversationView({ onModalChange, ...props }: ConversationViewProps) {
+  return (
+    <ModalPresenceProvider onModalChange={onModalChange}>
+      <ConversationViewBody {...props} />
+    </ModalPresenceProvider>
+  );
+}
+
+function ConversationViewBody({
   conversationId,
   emptyState,
   renderMessage,
@@ -414,7 +437,7 @@ export function ConversationView({
   extraActions,
   confirmDelete = alertConfirmDelete,
   swipeActions,
-}: ConversationViewProps) {
+}: Omit<ConversationViewProps, 'onModalChange'>) {
   const theme = useTheme();
   const chat = usePoolse();
   const storage = (persistDrafts ?? !!draftStorage) ? draftStorage : undefined;

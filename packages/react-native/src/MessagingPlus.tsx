@@ -42,7 +42,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Image,
   Linking,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -56,6 +55,7 @@ import { PoolseIcon } from './primitives/PoolseIcon.js';
 import { relativeTime } from './internal/time.js';
 import { formatBytes, stripMarkdown } from './internal/plus.js';
 import { useTheme } from './theme/PoolseTheme.js';
+import { TrackedModal } from './internal/TrackedModal.js';
 
 type Theme = ReturnType<typeof useTheme>;
 
@@ -443,7 +443,13 @@ export function ForwardSheet({
   const q = query.trim().toLowerCase();
   const shown = targets.filter((t) => !q || t.name.toLowerCase().includes(q)).slice(0, 50);
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <TrackedModal
+      modalId="forward"
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
       <View style={[s.scrim, { backgroundColor: theme.colors.overlay }]}>
         <View
           style={[s.sheet, { backgroundColor: theme.colors.surface, borderRadius: theme.radii.lg }]}
@@ -544,7 +550,7 @@ export function ForwardSheet({
           </View>
         </View>
       </View>
-    </Modal>
+    </TrackedModal>
   );
 }
 
