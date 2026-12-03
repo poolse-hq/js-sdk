@@ -7,7 +7,7 @@
 
 import {
   blockActionErrorMessage,
-  forumStatusLabel,
+  forumStatusOf,
   isForumPostResolved,
   forwardErrorMessage,
   initialBlockValues,
@@ -21,12 +21,15 @@ import {
   type BlockActionRequest,
   type BlockValues,
   type CatchUp,
+  type ForumFilterOption,
   type ForumPostStatus,
+  type ForumStatus,
+  type ForumStatusFilter as ForumStatusFilterValue,
   type Message,
   type Poll,
   type Uuid,
 } from '@poolse/sdk';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { PoolseIcon } from './PoolseIcon.js';
@@ -610,7 +613,7 @@ export interface ForumPost {
   replyCount: number;
   lastActivityAt: string;
   tags?: readonly { name: string; color?: string | null }[];
-  /** B024: open / in progress / done / closed. Done and closed strike the title through. */
+  /** A key of the workspace's statuses (B031); resolved ones strike the title through. */
   status?: ForumPostStatus;
   /** The start of the description, under the title. */
   snippet?: string | null;
@@ -620,40 +623,117 @@ export interface ForumPost {
 
 export interface ForumPostListProps {
   posts: readonly ForumPost[];
+  /** The workspace's statuses (`useForumStatuses`): labels, colours, which are resolved. Default: the four defaults. */
+  statuses?: readonly ForumStatus[];
   onOpen?: (post: ForumPost) => void;
   hasMore?: boolean;
   onLoadMore?: () => void;
   loading?: boolean;
 }
 
-/** A post's status as a small coloured chip ("Open", "In progress", "Done", "Closed"). */
+/** The chip's classes and colour for a status of the workspace's list. */
+export function forumStatusChipProps(
+  status: ForumPostStatus | null | undefined,
+  statuses?: readonly ForumStatus[],
+): { className: string; style: Record<string, string> | undefined; label: string } {
+  const s = forumStatusOf(status, statuses);
+  return {
+    className: [
+      'poolse-forum__status',
+      s.resolved ? 'poolse-forum__status--resolved' : null,
+      `poolse-forum__status--${s.key}`,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    style: s.color ? { '--poolse-forum-status': s.color } : undefined,
+    label: s.label,
+  };
+}
+
+/** A post's status as a small coloured chip, from the workspace's list (B031). */
 export function ForumPostStatusChip({
   status,
+  statuses,
   className,
 }: {
   status: ForumPostStatus | null | undefined;
+  /** The workspace's statuses. Default: the four defaults. */
+  statuses?: readonly ForumStatus[] | undefined;
   className?: string;
 }) {
-  const s = status ?? 'open';
+  const chip = forumStatusChipProps(status, statuses);
   return (
     <span
-      className={['poolse-forum__status', `poolse-forum__status--${s}`, className]
-        .filter(Boolean)
-        .join(' ')}
+      className={[chip.className, className].filter(Boolean).join(' ')}
+      style={chip.style as CSSProperties | undefined}
     >
-      {forumStatusLabel(s)}
+      {chip.label}
     </span>
   );
 }
 
-export function ForumPostList({ posts, onOpen, hasMore, onLoadMore, loading }: ForumPostListProps) {
+export interface ForumStatusFilterProps {
+  /** `useForumStatusFilter().options`: "All" first, then every status. */
+  options: readonly ForumFilterOption[];
+  value: ForumStatusFilterValue;
+  onChange: (value: ForumStatusFilterValue) => void;
+  className?: string;
+}
+
+/**
+ * A forum list's status filter (B031): a row of chips, "All" first, then
+ * each of the workspace's statuses. Pair with `useForumStatusFilter`,
+ * which remembers the choice per forum.
+ */
+export function ForumStatusFilter({ options, value, onChange, className }: ForumStatusFilterProps) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Filter posts by status"
+      className={['poolse-forum-filter', className].filter(Boolean).join(' ')}
+    >
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            className={`poolse-forum-filter__chip${on ? ' poolse-forum-filter__chip--on' : ''}`}
+            style={
+              o.status?.color
+                ? ({ '--poolse-forum-status': o.status.color } as CSSProperties)
+                : undefined
+            }
+            onClick={() => {
+              if (!on) onChange(o.value);
+            }}
+          >
+            {o.status ? <span className="poolse-forum-filter__dot" aria-hidden /> : null}
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ForumPostList({
+  posts,
+  statuses,
+  onOpen,
+  hasMore,
+  onLoadMore,
+  loading,
+}: ForumPostListProps) {
   if (loading && posts.length === 0) return <div className="poolse-plus-empty">Loading posts…</div>;
   if (posts.length === 0) return <div className="poolse-plus-empty">No posts yet</div>;
   return (
     <div className="poolse-forum">
       <ul aria-label="Posts">
         {posts.map((p) => {
-          const resolved = isForumPostResolved(p.status);
+          const resolved = isForumPostResolved(p.status, statuses);
           return (
             <li key={p.messageId}>
               <button
@@ -663,7 +743,7 @@ export function ForumPostList({ posts, onOpen, hasMore, onLoadMore, loading }: F
               >
                 <span className="poolse-forum__head">
                   <span className="poolse-forum__title">{p.title}</span>
-                  {p.status && <ForumPostStatusChip status={p.status} />}
+                  {p.status && <ForumPostStatusChip status={p.status} statuses={statuses} />}
                 </span>
                 {p.snippet && <span className="poolse-forum__snippet">{p.snippet}</span>}
                 {p.tags && p.tags.length > 0 && (

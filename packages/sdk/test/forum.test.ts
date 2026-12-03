@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyForumPostEvent,
+  forumFilterOptions,
+  forumFilterQuery,
+  forumPostMatchesFilter,
+  forumStatusesFromAppEvent,
+  forumStatusOf,
+  isForumPostMessage,
+  validForumFilter,
+  type ForumStatus,
   forumPostFromAppEvent,
   forumPostTitle,
   forumStatusLabel,
@@ -87,5 +95,97 @@ describe('forum posts (B024 / B027)', () => {
       'p1',
       'p2',
     ]);
+  });
+});
+
+describe('forum statuses per workspace (B031)', () => {
+  const statuses: ForumStatus[] = [
+    { key: 'triage', label: 'Triage', color: '#f59e0b', resolved: false },
+    { key: 'open', label: 'Accepted', resolved: false },
+    { key: 'shipped', label: 'Shipped', resolved: true },
+  ];
+
+  it("labels and resolves from the workspace's list", () => {
+    expect(forumStatusLabel('open', statuses)).toBe('Accepted');
+    expect(isForumPostResolved('shipped', statuses)).toBe(true);
+    expect(isForumPostResolved('done', statuses)).toBe(false);
+    // Unknown or none: the first status.
+    expect(forumStatusOf('gone', statuses).key).toBe('triage');
+    expect(forumStatusOf(null, statuses).key).toBe('triage');
+    expect(forumStatusOf('x', []).key).toBe('open');
+  });
+
+  it('lists All first, then every status', () => {
+    expect(forumFilterOptions(statuses).map((o) => o.label)).toEqual([
+      'All',
+      'Triage',
+      'Accepted',
+      'Shipped',
+    ]);
+    expect(forumFilterOptions(statuses, { unresolved: true }).map((o) => o.value)).toEqual([
+      'all',
+      'unresolved',
+      'triage',
+      'open',
+      'shipped',
+    ]);
+  });
+
+  it('falls back to All for a stored status that is gone', () => {
+    expect(validForumFilter(null, statuses)).toBe('all');
+    expect(validForumFilter('shipped', statuses)).toBe('shipped');
+    expect(validForumFilter('done', statuses)).toBe('all');
+    expect(validForumFilter('resolved', statuses)).toBe('resolved');
+  });
+
+  it('queries and matches posts', () => {
+    expect(forumFilterQuery('all')).toEqual({});
+    expect(forumFilterQuery('triage')).toEqual({ status: 'triage' });
+    expect(forumFilterQuery('resolved')).toEqual({ resolved: true });
+    const p = post('p1', { status: 'shipped' });
+    expect(forumPostMatchesFilter(p, 'all', statuses)).toBe(true);
+    expect(forumPostMatchesFilter(p, 'shipped', statuses)).toBe(true);
+    expect(forumPostMatchesFilter(p, 'open', statuses)).toBe(false);
+    expect(forumPostMatchesFilter(p, 'resolved', statuses)).toBe(true);
+    expect(forumPostMatchesFilter(p, 'unresolved', statuses)).toBe(false);
+    // A post moved out of the filter leaves the list.
+    const evt = {
+      action: 'updated' as const,
+      channel_id: 'ch-1',
+      conversation_id: 'c-1',
+      post: post('p2', { status: 'shipped' }),
+    };
+    expect(
+      applyForumPostEvent(
+        [post('p1', { status: 'triage' }), post('p2', { status: 'triage' })],
+        evt,
+        'ch-1',
+        {
+          filter: 'triage',
+          statusList: statuses,
+        },
+      ).map((x) => x.message_id),
+    ).toEqual(['p1']);
+  });
+
+  it('reads workspace:updated forum_statuses', () => {
+    const r = forumStatusesFromAppEvent({
+      type: 'workspace:updated',
+      data: { kind: 'forum_statuses', statuses, remapped: { done: 'shipped' } },
+    });
+    expect(r?.statuses.map((s) => s.key)).toEqual(['triage', 'open', 'shipped']);
+    expect(r?.remapped).toEqual({ done: 'shipped' });
+    expect(
+      forumStatusesFromAppEvent({ type: 'workspace:updated', data: { kind: 'features' } }),
+    ).toBeNull();
+  });
+});
+
+describe('calls are never forum posts (B030)', () => {
+  it("takes only members' top-level messages", () => {
+    expect(isForumPostMessage({ type: 'text', thread_root_id: null })).toBe(true);
+    expect(isForumPostMessage({ type: 'system', thread_root_id: null })).toBe(false);
+    expect(isForumPostMessage({ type: 'text', thread_root_id: 'r1' })).toBe(false);
+    expect(isForumPostMessage({ type: 'text', thread_root_id: null, deleted_at: 'x' })).toBe(false);
   });
 });

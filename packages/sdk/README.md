@@ -563,10 +563,17 @@ callEndReasonText('alone'); // 'Ended: everyone else left'
 // the server's end (alone_timeout_s + 15 s fallback) with:
 chat.call(conversationId, { livekit, aloneGraceMs: 'server' });
 
-// Forum posts: status, titles, live `forum:post` events.
-forumStatusLabel('in_progress'); // 'In progress'
-isForumPostResolved('done'); // true → strike the title through
-posts = applyForumPostEvent(posts, forumPostFromAppEvent(evt)!, channelId);
+// Forum posts: the workspace's statuses, titles, live `forum:post` events.
+// `statuses` from GET /workspace/v1/forum-statuses (or a post list's response).
+forumStatusLabel('in_progress', statuses); // 'In progress', or the workspace's label
+isForumPostResolved('done', statuses); // true → strike the title through
+forumFilterOptions(statuses); // [{ value: 'all', label: 'All' }, …every status]
+forumFilterQuery('triage'); // { status: 'triage' } for GET …/posts
+posts = applyForumPostEvent(posts, forumPostFromAppEvent(evt)!, channelId, {
+  filter,
+  statusList: statuses,
+});
+isForumPostMessage(msg); // false for call records and other system messages: never posts
 ```
 
 A `userResolver` miss (null or a throw) is looked up again after 10 s,

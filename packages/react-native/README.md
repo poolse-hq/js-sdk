@@ -474,7 +474,7 @@ returns that original shape.
 
 The same components as `@poolse/react-ui` (`PollCard`, `BlockRenderer`,
 `PinsList`, `ForwardSheet`, `FilesList`, `ForumPostList`, `ForumPostView`,
-`ForumPostStatusChip`, `CatchUpCard`,
+`ForumPostStatusChip`, `ForumStatusFilter`, `CatchUpCard`,
 `TranslatedText`, `NoteCard`, the composer's `formattingToolbar`,
 `commands` and `groups`). Media have no dependency here: build the adapters
 on your media library.

@@ -19,14 +19,26 @@ export type { HttpMethod, RequestOptions, RestClient } from './rest-client.js';
 export {
   FORUM_POST_STATUSES,
   applyForumPostEvent,
+  DEFAULT_FORUM_STATUSES,
+  forumFilterOptions,
+  forumFilterQuery,
+  forumFilterStorageKey,
   forumPostFromAppEvent,
+  forumPostMatchesFilter,
   forumPostTitle,
+  forumStatusesFromAppEvent,
   forumStatusLabel,
+  forumStatusOf,
+  isForumPostMessage,
   isForumPostResolved,
+  validForumFilter,
+  type ForumFilterOption,
   type ForumPostEvent,
   type ForumPostListView,
   type ForumPostRecord,
   type ForumPostStatus,
+  type ForumStatus,
+  type ForumStatusFilter,
 } from './forum.js';
 
 // Feature states (B003): what the server says works.

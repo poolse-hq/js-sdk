@@ -20,6 +20,16 @@ versions follow [semver](https://semver.org).
   `addLocalFiles(files: ComposerLocalFile[])` (device files or `data:` URIs,
   the picker's path) and `pasteImage()`. Exports `expoClipboardImageSource`,
   `ClipboardImageSource`, `ComposerLocalFile`.
+- `ForumStatusFilter` (B031): a forum's status filter as a sideways row of
+  chips, "All" first, then the workspace's statuses
+  (`useForumStatusFilter().options` from `@poolse/react`).
+
+### Changed
+
+- `ForumPostList`, `ForumPostView`, `ForumPostTitle`, `ForumPostStatusChip`
+  and `forumStatusColor` take `statuses` (the workspace's list, B031):
+  labels, colours, the status picker's choices and which posts are struck
+  through come from it. Without it, the four defaults as before.
 
 ### Fixed
 

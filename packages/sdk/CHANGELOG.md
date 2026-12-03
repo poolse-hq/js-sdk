@@ -4,6 +4,32 @@ All notable changes to `@poolse/sdk` are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [semver](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- Forum statuses per workspace (B031, server contract round 3 §14): type
+  `ForumStatus` (`key`, `label`, `color`, `resolved`), `DEFAULT_FORUM_STATUSES`,
+  `forumStatusOf(status, statuses)` (unknown or none → the first status).
+  `forumStatusLabel` and `isForumPostResolved` take the workspace's list as a
+  second argument. The filter: `ForumStatusFilter` (`'all'`, `'resolved'`,
+  `'unresolved'` or a status key), `forumFilterOptions(statuses)` ("All"
+  first, then every status), `validForumFilter(stored, statuses)` (a removed
+  status falls back to All), `forumFilterQuery(filter)` (the `GET …/posts`
+  query), `forumPostMatchesFilter`, `forumFilterStorageKey(forumId)`, and
+  `forumStatusesFromAppEvent(evt)` for `workspace:updated`
+  `{kind: "forum_statuses"}`. `applyForumPostEvent`'s view takes `filter` and
+  `statusList`. `ForumPostRecord` gains `resolved`.
+- `isForumPostMessage(msg)` (B030): only a member's top-level text message
+  can be a forum post; call records and other system messages never are.
+  For apps that react to `message:new` in a forum.
+
+### Changed
+
+- `ForumPostStatus` is a string (a key of the workspace's list), no longer the
+  four fixed values. `FORUM_POST_STATUSES` is the defaults' keys; use the
+  workspace's list instead.
+
 ## [3.12.0] - 2026-12-02
 
 ### Fixed

@@ -13,12 +13,12 @@
 //       onClose={close}
 //     />
 
-import type { ForumPostStatus, Message } from '@poolse/sdk';
-import { FORUM_POST_STATUSES, forumStatusLabel, isForumPostResolved } from '@poolse/sdk';
+import type { ForumPostStatus, ForumStatus, Message } from '@poolse/sdk';
+import { DEFAULT_FORUM_STATUSES, forumStatusOf, isForumPostResolved } from '@poolse/sdk';
 import { useMe } from '@poolse/react';
 import { useState } from 'react';
 import { MessageBubble } from './MessageBubble.js';
-import { ForumPostStatusChip, type ForumPost } from './MessagingPlus.js';
+import { ForumPostStatusChip, forumStatusChipProps, type ForumPost } from './MessagingPlus.js';
 import { ThreadView, type ThreadViewProps } from './ThreadView.js';
 
 export interface ForumPostViewProps extends Omit<
@@ -33,20 +33,27 @@ export interface ForumPostViewProps extends Omit<
    * who may change it (the author, the assignee, channel managers).
    */
   onChangeStatus?: (status: ForumPostStatus) => void | Promise<unknown>;
+  /** The workspace's statuses (`useForumStatuses`), for the label, colour and picker. Default: the four defaults. */
+  statuses?: readonly ForumStatus[];
 }
 
-/** The post's title, struck through once done or closed, with its status. */
+/** The post's title, struck through once its status is resolved, with its status. */
 export function ForumPostTitle({
   title,
   status,
+  statuses,
   onChangeStatus,
 }: {
   title: string;
   status?: ForumPostStatus | undefined;
+  statuses?: readonly ForumStatus[] | undefined;
   onChangeStatus?: ((status: ForumPostStatus) => void | Promise<unknown>) | undefined;
 }) {
   const [busy, setBusy] = useState(false);
-  const resolved = isForumPostResolved(status);
+  const resolved = isForumPostResolved(status, statuses);
+  const list = statuses && statuses.length > 0 ? statuses : DEFAULT_FORUM_STATUSES;
+  const current = forumStatusOf(status, list);
+  const chip = forumStatusChipProps(current.key, list);
   return (
     <span className="poolse-forum__heading">
       <span
@@ -56,9 +63,10 @@ export function ForumPostTitle({
       </span>
       {onChangeStatus ? (
         <select
-          className={`poolse-forum__status poolse-forum__status--${status ?? 'open'} poolse-forum__status-select`}
+          className={`${chip.className} poolse-forum__status-select`}
+          style={chip.style}
           aria-label="Status"
-          value={status ?? 'open'}
+          value={current.key}
           disabled={busy}
           onChange={(e) => {
             const next = e.target.value as ForumPostStatus;
@@ -68,20 +76,20 @@ export function ForumPostTitle({
               .finally(() => setBusy(false));
           }}
         >
-          {FORUM_POST_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {forumStatusLabel(s)}
+          {list.map((s) => (
+            <option key={s.key} value={s.key}>
+              {s.label}
             </option>
           ))}
         </select>
       ) : (
-        <ForumPostStatusChip status={status} />
+        <ForumPostStatusChip status={status} statuses={list} />
       )}
     </span>
   );
 }
 
-export function ForumPostView({ post, onChangeStatus, ...thread }: ForumPostViewProps) {
+export function ForumPostView({ post, onChangeStatus, statuses, ...thread }: ForumPostViewProps) {
   const { me } = useMe();
   const root = thread.rootMessage as Message;
   return (
@@ -89,7 +97,12 @@ export function ForumPostView({ post, onChangeStatus, ...thread }: ForumPostView
       {...thread}
       alsoSendToChannel={thread.alsoSendToChannel ?? false}
       title={
-        <ForumPostTitle title={post.title} status={post.status} onChangeStatus={onChangeStatus} />
+        <ForumPostTitle
+          title={post.title}
+          status={post.status}
+          statuses={statuses}
+          onChangeStatus={onChangeStatus}
+        />
       }
       rootContent={
         <div className="poolse-forum__body">

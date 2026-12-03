@@ -1,7 +1,8 @@
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Message } from '@poolse/sdk';
-import { ForumPostList, ForumPostView } from '../src/index.js';
+import { ForumPostList, ForumPostView, ForumStatusFilter } from '../src/index.js';
+import { forumFilterOptions, type ForumStatus } from '@poolse/sdk';
 import { me, msg } from './_fixtures.js';
 import { jsonResponse, renderWithProvider, routedFetch } from './_helpers.js';
 
@@ -100,5 +101,44 @@ describe('forum posts (B024 / B027)', () => {
     );
     expect(container.textContent).toContain('Closed');
     await waitFor(() => expect(container.textContent).toContain('No comments yet'));
+  });
+});
+
+describe('forum statuses per workspace (B031)', () => {
+  const statuses: ForumStatus[] = [
+    { key: 'triage', label: 'Triage', color: '#aa5500', resolved: false },
+    { key: 'shipped', label: 'Shipped', resolved: true },
+  ];
+
+  it("ForumPostList labels and strikes through from the workspace's list", () => {
+    const { container, getByText } = render(
+      <ForumPostList
+        statuses={statuses}
+        posts={[
+          {
+            messageId: 'p1',
+            title: 'A',
+            authorName: 'Ana',
+            replyCount: 0,
+            lastActivityAt: new Date().toISOString(),
+            status: 'shipped',
+          },
+        ]}
+      />,
+    );
+    expect(getByText('Shipped')).toBeTruthy();
+    expect(container.querySelector('.poolse-forum__post--resolved')).toBeTruthy();
+  });
+
+  it('ForumStatusFilter shows All first and reports a pick', () => {
+    const onChange = vi.fn();
+    const { getAllByRole } = render(
+      <ForumStatusFilter options={forumFilterOptions(statuses)} value="all" onChange={onChange} />,
+    );
+    const chips = getAllByRole('radio');
+    expect(chips.map((c) => c.textContent)).toEqual(['All', 'Triage', 'Shipped']);
+    expect(chips[0]!.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(chips[2]!);
+    expect(onChange).toHaveBeenCalledWith('shipped');
   });
 });

@@ -4,6 +4,22 @@ All notable changes to `@poolse/react` are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [semver](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- `useForumStatuses({ load, initial?, onRemapped? })` (B031): the workspace's
+  forum statuses, the defaults until loaded, replaced on `workspace:updated`
+  `{kind: "forum_statuses"}` (with `onRemapped` when posts changed status) and
+  loaded again after a reconnect.
+- `useForumStatusFilter(forumId, statuses, { storage?, extra? })` (B031): a
+  forum list's status filter — "All" first and the default, then every status
+  — remembered per forum through an injectable `ForumFilterStorage`
+  (`get` / `set`, sync or async; `DraftStorage` fits; default localStorage on
+  the web, memory elsewhere). Returns `filter`, `setFilter`, `options`,
+  `query` (for `GET …/posts`), `matches(post)` and `ready` (the stored choice
+  has been read). A stored status the workspace removed falls back to All.
+
 ## [3.12.0] - 2026-12-02
 
 ### Fixed

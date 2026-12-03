@@ -8262,6 +8262,11 @@ audio.poolse-player__media {
   white-space: nowrap;
 }
 
+/* A workspace's own resolved status without a colour (B031). */
+.poolse-forum__status--resolved {
+  --poolse-forum-status: var(--poolse-success);
+}
+
 .poolse-forum__status--in_progress {
   --poolse-forum-status: var(--poolse-warning);
 }
@@ -8277,6 +8282,50 @@ audio.poolse-player__media {
 .poolse-forum__status-select {
   cursor: pointer;
   appearance: auto;
+}
+
+/* The status filter (B031): "All", then every status. */
+.poolse-forum-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.poolse-forum-filter__chip {
+  --poolse-forum-status: var(--poolse-ink-3);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid var(--poolse-border);
+  border-radius: var(--poolse-radius-pill);
+  background: transparent;
+  color: var(--poolse-ink-2);
+  font: 600 12.5px / 1.4 var(--poolse-font-body);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.poolse-forum-filter__chip:hover {
+  background: var(--poolse-surface-2);
+}
+
+.poolse-forum-filter__chip--on {
+  border-color: var(--poolse-brand);
+  background: var(--poolse-brand-soft);
+  color: var(--poolse-ink);
+}
+
+.poolse-forum-filter__chip:focus-visible {
+  outline: 2px solid var(--poolse-brand);
+  outline-offset: 2px;
+}
+
+.poolse-forum-filter__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--poolse-forum-status);
 }
 
 .poolse-forum__body {

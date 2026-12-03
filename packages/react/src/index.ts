@@ -79,6 +79,16 @@ export {
   type UseDirectConversationState,
 } from './use-direct-conversation.js';
 export { useFeatures, type UseFeaturesOptions, type UseFeaturesState } from './use-features.js';
+// Forum statuses per workspace and the remembered status filter (B031).
+export {
+  useForumStatuses,
+  useForumStatusFilter,
+  type ForumFilterStorage,
+  type UseForumStatusesOptions,
+  type UseForumStatusesState,
+  type UseForumStatusFilterOptions,
+  type UseForumStatusFilterState,
+} from './use-forum-statuses.js';
 export {
   FORMAT_ACTIONS,
   MESSAGE_PLAYBACK_RATES,

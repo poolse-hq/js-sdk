@@ -4,8 +4,8 @@
 // @poolse/react-ui. Data comes from the app's Workspace client; status
 // changes go through `onChangeStatus` (`PATCH …/posts/:message_id {status}`).
 
-import type { ForumPostStatus } from '@poolse/sdk';
-import { FORUM_POST_STATUSES, forumStatusLabel, isForumPostResolved } from '@poolse/sdk';
+import type { ForumPostStatus, ForumStatus } from '@poolse/sdk';
+import { DEFAULT_FORUM_STATUSES, forumStatusOf, isForumPostResolved } from '@poolse/sdk';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MessageRow } from './MessageRow.js';
@@ -26,21 +26,27 @@ export interface ForumPostViewProps extends Omit<
    * who may change it (the author, the assignee, channel managers).
    */
   onChangeStatus?: (status: ForumPostStatus) => void | Promise<unknown>;
+  /** The workspace's statuses (`useForumStatuses`), for the label, colour and picker. Default: the four defaults. */
+  statuses?: readonly ForumStatus[];
 }
 
-/** The post's title, struck through once done or closed, with its status (tap to change). */
+/** The post's title, struck through once its status is resolved, with its status (tap to change). */
 export function ForumPostTitle({
   title,
   status,
+  statuses,
   onChangeStatus,
 }: {
   title: string;
   status?: ForumPostStatus | undefined;
+  statuses?: readonly ForumStatus[] | undefined;
   onChangeStatus?: ((status: ForumPostStatus) => void | Promise<unknown>) | undefined;
 }) {
   const theme = useTheme();
   const [picking, setPicking] = useState(false);
-  const resolved = isForumPostResolved(status);
+  const list = statuses && statuses.length > 0 ? statuses : DEFAULT_FORUM_STATUSES;
+  const current = forumStatusOf(status, list);
+  const resolved = isForumPostResolved(current.key, list);
   return (
     <View style={styles.wrap}>
       <View style={styles.head}>
@@ -55,15 +61,16 @@ export function ForumPostTitle({
           {title}
         </Text>
         <ForumPostStatusChip
-          status={status ?? 'open'}
+          status={current.key}
+          statuses={list}
           {...(onChangeStatus ? { onPress: () => setPicking((p) => !p) } : {})}
         />
       </View>
       {picking && onChangeStatus ? (
         <View style={styles.picker} accessibilityRole="radiogroup" accessibilityLabel="Status">
-          {FORUM_POST_STATUSES.map((s) => {
-            const on = s === (status ?? 'open');
-            const color = forumStatusColor(s, theme);
+          {list.map(({ key: s, label }) => {
+            const on = s === current.key;
+            const color = forumStatusColor(s, theme, list);
             return (
               <Pressable
                 key={s}
@@ -78,7 +85,7 @@ export function ForumPostTitle({
                   { borderColor: color, backgroundColor: on ? theme.colors.accentSoft : undefined },
                 ]}
               >
-                <Text style={[styles.optionText, { color }]}>{forumStatusLabel(s)}</Text>
+                <Text style={[styles.optionText, { color }]}>{label}</Text>
               </Pressable>
             );
           })}
@@ -88,7 +95,7 @@ export function ForumPostTitle({
   );
 }
 
-export function ForumPostView({ post, onChangeStatus, ...thread }: ForumPostViewProps) {
+export function ForumPostView({ post, onChangeStatus, statuses, ...thread }: ForumPostViewProps) {
   const theme = useTheme();
   const { me } = useMe();
   return (
@@ -96,7 +103,12 @@ export function ForumPostView({ post, onChangeStatus, ...thread }: ForumPostView
       {...thread}
       alsoSendToChannel={thread.alsoSendToChannel ?? false}
       title={
-        <ForumPostTitle title={post.title} status={post.status} onChangeStatus={onChangeStatus} />
+        <ForumPostTitle
+          title={post.title}
+          status={post.status}
+          statuses={statuses}
+          onChangeStatus={onChangeStatus}
+        />
       }
       rootContent={
         <View style={styles.body}>

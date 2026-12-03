@@ -11,7 +11,7 @@
 
 import {
   blockActionErrorMessage,
-  forumStatusLabel,
+  forumStatusOf,
   isForumPostResolved,
   formatClock,
   forwardErrorMessage,
@@ -28,7 +28,10 @@ import {
   type BlockActionRequest,
   type BlockValues,
   type CatchUp,
+  type ForumFilterOption,
   type ForumPostStatus,
+  type ForumStatus,
+  type ForumStatusFilter as ForumStatusFilterValue,
   type Message,
   type Poll,
   type Uuid,
@@ -632,7 +635,7 @@ export interface ForumPost {
   replyCount: number;
   lastActivityAt: string;
   tags?: readonly { name: string; color?: string | null }[];
-  /** B024: open / in progress / done / closed. Done and closed strike the title through. */
+  /** A key of the workspace's statuses (B031); resolved ones strike the title through. */
   status?: ForumPostStatus;
   /** The start of the description, under the title. */
   snippet?: string | null;
@@ -642,46 +645,62 @@ export interface ForumPost {
 
 export interface ForumPostListProps {
   posts: readonly ForumPost[];
+  /** The workspace's statuses (`useForumStatuses`): labels, colours, which are resolved. Default: the four defaults. */
+  statuses?: readonly ForumStatus[];
   onOpen?: (post: ForumPost) => void;
   hasMore?: boolean;
   onLoadMore?: () => void;
   loading?: boolean;
 }
 
-/** The colour of a status: open blue, in progress amber, done green, closed grey. */
-export function forumStatusColor(status: ForumPostStatus | null | undefined, theme: Theme): string {
-  switch (status) {
+/**
+ * The colour of a status: the workspace's colour for it, else open blue,
+ * in progress amber, done green, closed grey; another unresolved status
+ * blue, another resolved one green.
+ */
+export function forumStatusColor(
+  status: ForumPostStatus | null | undefined,
+  theme: Theme,
+  statuses?: readonly ForumStatus[],
+): string {
+  const st = forumStatusOf(status, statuses);
+  if (st.color) return st.color;
+  switch (st.key) {
     case 'in_progress':
       return theme.colors.warning;
     case 'done':
       return theme.colors.success;
     case 'closed':
       return theme.colors.textSubtle;
-    default:
+    case 'open':
       return theme.colors.info;
+    default:
+      return st.resolved ? theme.colors.success : theme.colors.info;
   }
 }
 
-/** A post's status as a small coloured chip ("Open", "In progress", "Done", "Closed"). */
+/** A post's status as a small coloured chip, from the workspace's list (B031). */
 export function ForumPostStatusChip({
   status,
+  statuses,
   onPress,
 }: {
   status: ForumPostStatus | null | undefined;
+  /** The workspace's statuses. Default: the four defaults. */
+  statuses?: readonly ForumStatus[] | undefined;
   /** Makes it a button (e.g. to open a status picker). */
   onPress?: () => void;
 }) {
   const theme = useTheme();
-  const color = forumStatusColor(status, theme);
-  const chip = (
-    <Text style={[s.statusChip, { color, borderColor: color }]}>{forumStatusLabel(status)}</Text>
-  );
+  const color = forumStatusColor(status, theme, statuses);
+  const label = forumStatusOf(status, statuses).label;
+  const chip = <Text style={[s.statusChip, { color, borderColor: color }]}>{label}</Text>;
   if (!onPress) return chip;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Status: ${forumStatusLabel(status)}. Change status`}
+      accessibilityLabel={`Status: ${label}. Change status`}
       hitSlop={8}
     >
       {chip}
@@ -689,14 +708,77 @@ export function ForumPostStatusChip({
   );
 }
 
-export function ForumPostList({ posts, onOpen, hasMore, onLoadMore, loading }: ForumPostListProps) {
+export interface ForumStatusFilterProps {
+  /** `useForumStatusFilter().options`: "All" first, then every status. */
+  options: readonly ForumFilterOption[];
+  value: ForumStatusFilterValue;
+  onChange: (value: ForumStatusFilterValue) => void;
+}
+
+/**
+ * A forum list's status filter (B031): a sideways-scrolling row of chips,
+ * "All" first, then each of the workspace's statuses. Pair with
+ * `useForumStatusFilter`, which remembers the choice per forum.
+ */
+export function ForumStatusFilter({ options, value, onChange }: ForumStatusFilterProps) {
+  const theme = useTheme();
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={s.filterRow}
+      accessibilityRole="radiogroup"
+      accessibilityLabel="Filter posts by status"
+    >
+      {options.map((o) => {
+        const on = o.value === value;
+        const dot = o.status ? forumStatusColor(o.status.key, theme, [o.status]) : null;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            accessibilityLabel={o.label}
+            onPress={() => {
+              if (!on) onChange(o.value);
+            }}
+            style={[
+              s.filterChip,
+              {
+                borderColor: on ? theme.colors.accent : theme.colors.border,
+                backgroundColor: on ? theme.colors.accentSoft : 'transparent',
+              },
+            ]}
+          >
+            {dot ? <View style={[s.filterDot, { backgroundColor: dot }]} /> : null}
+            <Text
+              numberOfLines={1}
+              style={[s.filterText, { color: on ? theme.colors.text : theme.colors.textMuted }]}
+            >
+              {o.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+export function ForumPostList({
+  posts,
+  statuses,
+  onOpen,
+  hasMore,
+  onLoadMore,
+  loading,
+}: ForumPostListProps) {
   const theme = useTheme();
   if (posts.length === 0)
     return <Empty theme={theme} text={loading ? 'Loading posts…' : 'No posts yet'} />;
   return (
     <View>
       {posts.map((p) => {
-        const resolved = isForumPostResolved(p.status);
+        const resolved = isForumPostResolved(p.status, statuses);
         return (
           <Pressable
             key={p.messageId}
@@ -716,7 +798,7 @@ export function ForumPostList({ posts, onOpen, hasMore, onLoadMore, loading }: F
               >
                 {p.title}
               </Text>
-              {p.status ? <ForumPostStatusChip status={p.status} /> : null}
+              {p.status ? <ForumPostStatusChip status={p.status} statuses={statuses} /> : null}
             </View>
             {p.snippet ? (
               <Text numberOfLines={1} style={{ color: theme.colors.textMuted }}>
@@ -1279,6 +1361,18 @@ function fileGlyph(f: Attachment): string {
 const s = StyleSheet.create({
   forumHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   struck: { textDecorationLine: 'line-through' },
+  filterRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingVertical: 6 },
+  filterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderRadius: 999,
+  },
+  filterDot: { width: 8, height: 8, borderRadius: 4 },
+  filterText: { fontSize: 13, fontWeight: '600' },
   statusChip: {
     paddingHorizontal: 8,
     paddingVertical: 1,

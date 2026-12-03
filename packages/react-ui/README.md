@@ -348,6 +348,7 @@ Or override the `--poolse-*` CSS variables (`--poolse-brand`,
 | `PinsList`, `ForwardDialog`, `ForwardedLabel`                                | pins and forward; `MessageActions` `onTogglePin`, `onForward`, `onTranslate`                 |
 | `FilesList`, `ForumPostList`                                                 | a conversation's files (`useFiles`), a forum's posts with status chips                       |
 | `ForumPostView`, `ForumPostTitle`, `ForumPostStatusChip`                     | one forum post: title + status, description, comments (thread replies)                       |
+| `ForumStatusFilter`                                                          | a forum's status filter: All, then the workspace's statuses (`useForumStatusFilter`)         |
 | `CatchUpCard`, `TranslatedText`, `NoteCard`                                  | "what did I miss", a translated message, a shared note link                                  |
 | `VoiceRecorder`, `VoiceMessagePlayer`, `VideoMessagePlayer`                  | voice and video messages, 1×/1.5×/2×, transcripts                                            |
 | `CustomEmojiProvider` (from `@poolse/react`), `EmojiGlyph`                   | the workspace's own emoji in the picker and reactions                                        |
